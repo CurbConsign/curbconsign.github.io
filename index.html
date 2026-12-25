@@ -131,7 +131,7 @@ textarea{min-height:96px;resize:vertical}
 .agr p{margin-top:6px;font-size:17px}
 .agr .pick{margin-top:10px;display:grid;gap:8px}
 .agr .slot{text-align:left;padding:10px 14px;min-height:58px}
-.agr .payrow{grid-template-columns:repeat(4,1fr)}
+.agr .payrow{grid-template-columns:repeat(3,1fr)}
 .agr .payrow .slot{text-align:center;padding:10px 4px}
 .agree{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;margin-top:18px;background:var(--card);border:2.5px solid var(--ink);border-radius:14px;padding:16px;cursor:pointer;font-weight:600}
 .agree input{width:30px;height:30px;margin:0;accent-color:var(--ink)}
@@ -196,6 +196,7 @@ try {
     // requests saved before the agreement step was added: step 4 used to be the send screen
     if (!s.ver && s.step === 4 && s.sentText) s.step = 5;
     s.ver = 2; S = Object.assign(S, s);
+    if (S.pay === 'cash') { S.pay = ''; if (S.step > 4) S.step = 4; }   // cash is no longer offered
   }
 } catch (e) {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -295,7 +296,7 @@ function welcome() {
     h('details', { class: 'terms' }, h('summary', null, 'How you get paid'),
       h('ul', null,
         h('li', null, 'You get ' + BIZ.share + '% of the sale after eBay fees and shipping. I pay for boxes and packing.'),
-        h('li', null, 'I pay every two weeks, by cash, Venmo or Zelle, once the buyer\'s return window has passed. The first payment is usually 5–6 weeks after pickup.'),
+        h('li', null, 'I pay every two weeks, by Venmo or Zelle, once the buyer\'s return window has passed. The first payment is usually 5–6 weeks after pickup.'),
         h('li', null, 'If something hasn\'t sold after 90 days, I\'ll text you. You can take it back, or I\'ll donate it.'),
         h('li', null, 'The agreement is short. You read it and agree at the end of this form.'))),
     h('p', { class: 'lede', style: 'font-size:16px;margin-top:16px' }, 'Already selling with me? Your status link comes by text. Text me at ' + BIZ.phoneShow + ' for a fresh one.'))];
@@ -379,7 +380,7 @@ function you() {
 }
 
 /* ---------- the agreement (same wording as the paper one) ---------- */
-const PAYS = [['cash', 'Cash'], ['venmo', 'Venmo'], ['zelle', 'Zelle'], ['other', 'Other']];
+const PAYS = [['venmo', 'Venmo'], ['zelle', 'Zelle'], ['other', 'Other']];
 const payName = k => (PAYS.find(p => p[0] === k) || ['', ''])[1];
 function terms() {
   const pickBtn = (key, val, label, sub) => h('button', { type: 'button', class: 'slot', 'aria-pressed': String(S[key] === val), on: { click: () => { S[key] = val; save(); const y = window.scrollY; render(); window.scrollTo(0, y); } } }, label, sub ? h('span', null, sub) : null);
