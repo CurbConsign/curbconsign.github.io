@@ -126,6 +126,26 @@ textarea{min-height:96px;resize:vertical}
 
 .done-card{text-align:center;padding:26px 8px}
 .done-card .big{font:800 64px/1 var(--stencil);color:var(--ok)}
+.agr{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 16px 16px;margin-top:18px}
+.agr h3{font:800 22px/1.1 var(--display);text-transform:uppercase;letter-spacing:.03em;margin-top:18px}
+.agr p{margin-top:6px;font-size:17px}
+.agr .pick{margin-top:10px;display:grid;gap:8px}
+.agr .slot{text-align:left;padding:10px 14px;min-height:58px}
+.agr .payrow{grid-template-columns:repeat(4,1fr)}
+.agr .payrow .slot{text-align:center;padding:10px 4px}
+.agree{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;margin-top:18px;background:var(--card);border:2.5px solid var(--ink);border-radius:14px;padding:16px;cursor:pointer;font-weight:600}
+.agree input{width:30px;height:30px;margin:0;accent-color:var(--ink)}
+.agree small{display:block;font-weight:400;color:var(--muted);font-size:15px;margin-top:2px}
+.st-item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+.st-item .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.st-item b{overflow-wrap:anywhere}
+.st-item .tag{font:600 13px/1 ui-monospace,Menlo,Consolas,monospace;color:var(--muted);white-space:nowrap}
+.st-item p{margin-top:6px;color:var(--muted);font-size:16px}
+.st-item a{color:var(--ink);font-weight:600}
+.st-group{font:800 24px/1 var(--display);text-transform:uppercase;letter-spacing:.03em;margin-top:26px;display:flex;gap:8px;align-items:baseline}
+.st-group span{font:600 15px/1 var(--body);color:var(--muted);letter-spacing:0}
+.st-group.ok{color:var(--ok)}
+.summary dd b{font-weight:600}
 .foot{color:var(--muted);font-size:15px;text-align:center;margin-top:28px;display:flex;flex-direction:column;gap:6px}
 .foot a{color:var(--ink);font-weight:600}
 #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;font-size:16px;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;text-align:center}
@@ -149,7 +169,8 @@ const BIZ = {
   phone: '9842701567',            // where requests are texted
   phoneShow: '(984) 270-1567',
   share: 60,                      // consigner's percent
-  minValue: 20, minItems: 5,
+  minValue: 20, minItems: 5, minTotal: 150,
+  unsoldDays: 90, replyDays: 14,  // from the agreement: text at 90 days, donate after 14 more with no reply
   // pickup times; the link the tracker makes can change them (#t=, #ahead=, #x=)
   windows: [['Morning', '9am–12pm'], ['Midday', '12–3pm'], ['Afternoon', '3–6pm'], ['Evening', '6–8pm']],
   week: '7444447',                // Sun..Sat, one hex digit each: 1 morning, 2 midday, 4 afternoon, 8 evening
@@ -162,13 +183,21 @@ const BIZ = {
   const a = Number(p.get('ahead')); if (a >= 3 && a <= 60) BIZ.ahead = a;
   if (p.get('x')) BIZ.busy = p.get('x').split('.').filter(s => /^\d{8}$/.test(s));
 })();
+const STATUS_CODE = new URLSearchParams(location.hash.slice(1)).get('s') || '';
 
 /* ---------- state, kept on this phone so nothing is lost if they leave ---------- */
 const KEY = 'cc-pickup-v1';
-let S = { step: 0, items: [], address: '', porch: '', date: '', slot: -1, name: '', phone: '', sentText: false, sentPhotos: false };
+let S = { ver: 2, step: 0, items: [], address: '', porch: '', date: '', slot: -1, name: '', phone: '', auction: '', pay: '', payHandle: '', agree: false, sentText: false, sentPhotos: false };
 const urls = new Map();     // photo id -> object URL
 const blobs = new Map();    // photo id -> File
-try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.items) S = Object.assign(S, s); } catch (e) {}
+try {
+  const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (s && s.items) {
+    // requests saved before the agreement step was added: step 4 used to be the send screen
+    if (!s.ver && s.step === 4 && s.sentText) s.step = 5;
+    s.ver = 2; S = Object.assign(S, s);
+  }
+} catch (e) {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 /* photos live in IndexedDB so a trip to Messages and back keeps them */
@@ -233,17 +262,24 @@ function openDays() {
 }
 
 /* ---------- screens ---------- */
-const STEPS = ['welcome', 'stuff', 'where', 'you', 'send'];
+const STEPS = ['welcome', 'stuff', 'where', 'you', 'terms', 'send'];
+let statusView = null;   // set when the link carries a status snapshot
 function go(n) { S.step = Math.max(0, Math.min(STEPS.length - 1, n)); save(); render(); window.scrollTo(0, 0); const h1 = $('#app h1'); if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); } }
 
 function render() {
   const step = STEPS[S.step], app = $('#app');
-  $('#stepLabel').textContent = S.step >= 1 && S.step <= 3 ? 'Step ' + S.step + ' of 3' : '';
   const back = $('#back'), next = $('#next');
+  if (statusView) {
+    $('#stepLabel').textContent = 'Your items';
+    back.hidden = true; $('#bar').hidden = false; next.textContent = 'Sell more stuff';
+    app.replaceChildren(...statusScreen(statusView));
+    return;
+  }
+  $('#stepLabel').textContent = S.step >= 1 && S.step <= 4 ? 'Step ' + S.step + ' of 4' : '';
   back.hidden = S.step === 0 || step === 'send';
   $('#bar').hidden = step === 'send';
-  next.textContent = { welcome: S.items.length ? 'Keep going' : 'Start', stuff: 'Next', where: 'Next', you: 'Review' }[step] || '';
-  app.replaceChildren(...{ welcome, stuff, where, you, send: sendScreen }[step]());
+  next.textContent = { welcome: S.items.length ? 'Keep going' : 'Start', stuff: 'Next', where: 'Next', you: 'Next', terms: 'Review' }[step] || '';
+  app.replaceChildren(...{ welcome, stuff, where, you, terms, send: sendScreen }[step]());
   if (step === 'stuff') fillThumbs();
 }
 
@@ -261,7 +297,8 @@ function welcome() {
         h('li', null, 'You get ' + BIZ.share + '% of the sale after eBay fees and shipping. I pay for boxes and packing.'),
         h('li', null, 'I pay every two weeks, by cash, Venmo or Zelle, once the buyer\'s return window has passed. The first payment is usually 5–6 weeks after pickup.'),
         h('li', null, 'If something hasn\'t sold after 90 days, I\'ll text you. You can take it back, or I\'ll donate it.'),
-        h('li', null, 'I\'ll send you a short agreement to sign before pickup.'))))];
+        h('li', null, 'The agreement is short. You read it and agree at the end of this form.'))),
+    h('p', { class: 'lede', style: 'font-size:16px;margin-top:16px' }, 'Already selling with me? Your status link comes by text. Text me at ' + BIZ.phoneShow + ' for a fresh one.'))];
 }
 function li(n, b, s) { return h('li', null, h('span', { class: 'n', 'aria-hidden': 'true' }, n), h('div', null, h('b', null, b), h('span', null, s))); }
 
@@ -341,13 +378,143 @@ function you() {
     h('p', { class: 'err', id: 'youErr', role: 'alert' }))];
 }
 
+/* ---------- the agreement (same wording as the paper one) ---------- */
+const PAYS = [['cash', 'Cash'], ['venmo', 'Venmo'], ['zelle', 'Zelle'], ['other', 'Other']];
+const payName = k => (PAYS.find(p => p[0] === k) || ['', ''])[1];
+function terms() {
+  const pickBtn = (key, val, label, sub) => h('button', { type: 'button', class: 'slot', 'aria-pressed': String(S[key] === val), on: { click: () => { S[key] = val; save(); const y = window.scrollY; render(); window.scrollTo(0, y); } } }, label, sub ? h('span', null, sub) : null);
+  const sec = (t, ...kids) => [h('h3', null, t), kids];
+  const handleLabel = { venmo: 'Your Venmo username', zelle: 'Phone or email you use for Zelle', other: 'How should I pay you?' }[S.pay];
+  return [h('section', { class: 'screen' },
+    h('h1', null, 'The agreement'),
+    h('p', { class: 'lede' }, 'This is between me (' + BIZ.name + ') and you. Read it, make two choices, and tick the box at the bottom.'),
+    h('div', { class: 'agr' },
+      sec('1. What I\'ll take',
+        h('p', null, 'Text me photos of your stuff at ' + BIZ.phoneShow + ' and I\'ll let you know what I can take. I only take things I think will sell for $' + BIZ.minValue + ' or more, and that\'s my call. Each item has to fit in a standard box (about 24 × 18 × 18 inches) and weigh under 30 lbs. Pickups need at least ' + BIZ.minItems + ' items worth about $' + BIZ.minTotal + ' total in expected sales.'),
+        h('p', null, h('b', null, 'Porch pickup: '), 'you don\'t have to be home. Leave everything on your porch at a time we agree on, and I\'ll grab it.')),
+      sec('2. Selling it',
+        h('p', null, 'I list everything on eBay and set the prices. I handle the photos, buyer questions, packing and shipping. You don\'t have to do anything.'),
+        h('p', { id: 'auctionlabel' }, 'If something doesn\'t sell, I may switch it to an auction so it sells faster, which can mean a lower price. Pick one:'),
+        h('div', { class: 'pick', role: 'group', 'aria-labelledby': 'auctionlabel' },
+          pickBtn('auction', 'ask', 'Text me before you auction anything.'),
+          pickBtn('auction', 'auto', 'No need to ask.', 'Auction it at a starting price you choose.'))),
+      sec('3. The split',
+        h('p', null, 'When something sells, I take out eBay\'s fees and the shipping cost. ', h('b', null, 'Whatever\'s left, you get ' + BIZ.share + '% and I keep ' + (100 - BIZ.share) + '%.'), ' I pay for the boxes and packing stuff.')),
+      sec('4. Getting paid',
+        h('p', null, 'I pay you every two weeks for anything that sold and is past the buyer\'s return window. Between selling, the return window and the payout schedule, expect your first payment ', h('b', null, '5–6 weeks after pickup at the earliest'), '. You\'ll get a list of what sold and for how much.'),
+        h('p', { id: 'paylabel' }, 'How you want to get paid:'),
+        h('div', { class: 'pick payrow', role: 'group', 'aria-labelledby': 'paylabel' }, PAYS.map(p => pickBtn('pay', p[0], p[1]))),
+        handleLabel ? [h('label', { class: 'q', for: 'payHandle' }, handleLabel + ' ', h('small', null, '(optional, you can text it later)')),
+          h('input', { type: 'text', id: 'payHandle', value: S.payHandle, autocomplete: 'off', autocapitalize: 'off', on: { input: e => { S.payHandle = e.target.value; save(); } } })] : null),
+      sec('5. Returns',
+        h('p', null, 'If a buyer sends something back, you get paid for it once it sells again. If it comes back broken, I\'ll let you know, and you can either pick it up or I can try to sell it again as damaged. I\'ll reach out to the buyer and try to sort out any issues, but accidents happen.')),
+      sec('6. Unsold items',
+        h('p', null, 'If something hasn\'t sold ' + BIZ.unsoldDays + ' days after pickup, I\'ll text you. You can pick it up, or I\'ll donate it. If I don\'t hear back within ' + BIZ.replyDays + ' days, I\'ll donate it. You can also take back any unsold item anytime with 3 days\' notice.')),
+      sec('7. If something gets damaged',
+        h('p', null, 'I\'ll be careful with your stuff. If something gets damaged while it\'s in my possession, I\'ll pay you its fair value, based on what the same item most recently sold for on eBay. I\'m not on the hook for normal wear or for damage the shipping company causes. If eBay or the shipping company pays us back for something lost or broken, you get ' + BIZ.share + '% of that and I keep ' + (100 - BIZ.share) + '%.')),
+      sec('Your stuff',
+        h('p', null, 'This covers the items I text you back that I can take.'))),
+    h('label', { class: 'agree', for: 'agree' },
+      h('input', { type: 'checkbox', id: 'agree', checked: !!S.agree, on: { change: e => { S.agree = e.target.checked; save(); $('#termsErr').textContent = ''; } } }),
+      h('span', null, 'I\'ve read this and I agree.', h('small', null, (S.name.trim() || 'You') + ', ' + longDate(ymd(new Date()))))),
+    h('p', { class: 'err', id: 'termsErr', role: 'alert' }))];
+}
+
+/* ---------- status: everything shown comes from inside the link, nothing is looked up ---------- */
+async function unpackStatus(code) {
+  if (code.length < 8 || code.length > 20000) throw new Error('size');
+  const bin = atob(code.slice(1).replace(/-/g, '+').replace(/_/g, '/'));
+  let bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  if (code[0] === '1') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  else if (code[0] !== '0') throw new Error('kind');
+  const o = JSON.parse(new TextDecoder().decode(bytes));
+  if (!o || o.v !== 1 || !Array.isArray(o.i)) throw new Error('shape');
+  const str = (v, n) => String(v == null ? '' : v).slice(0, n);
+  const day = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+  const num = v => (v === null || v === undefined || v === '' || !isFinite(Number(v))) ? null : Number(v);
+  return { name: str(o.n, 30), asOf: day(o.d), payday: day(o.pd), share: num(o.sh), unsold: num(o.u) || BIZ.unsoldDays,
+    items: o.i.slice(0, 80).filter(Array.isArray).map(r => ({ tag: str(r[0], 12), title: str(r[1], 80) || 'Item', k: str(r[2], 1), a: r.slice(3) })),
+    day, num, str };
+}
+const niceDay = s => s ? new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+const plusDays = (s, n) => { const d = new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const cash = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const GROUPS = [['r', 'Ready to pay'], ['s', 'Sold'], ['l', 'For sale on eBay'], ['h', 'Getting listed'], ['p', 'Waiting for pickup'], ['b', 'Came back'], ['d', 'Paid'], ['z', 'Closed']];
+function statusScreen(st) {
+  if (st.loading) return [h('section', { class: 'screen' }, h('h1', null, 'Opening your items'))];
+  if (st.bad) return [h('section', { class: 'screen' },
+    h('h1', null, 'That status link didn\'t open'),
+    h('p', { class: 'lede' }, 'Part of the link may have been cut off. Text me at ' + BIZ.phoneShow + ' and I\'ll send a fresh one.'),
+    foot())];
+  const { day, num } = st, pctOf = v => (num(v) != null ? num(v) : (st.share != null ? st.share : BIZ.share));
+  let paid = 0, coming = 0, withMe = 0, sold = 0;
+  const cards = {};
+  for (const it of st.items) {
+    const a = it.a, lines = []; let g = it.k, link = null;
+    if (it.k === 'p') { lines.push('Porch pickup' + (day(a[0]) ? ' ' + niceDay(a[0]) : '') + (a[1] ? ', ' + st.str(a[1], 30) : '') + '. Leave it out a little before. You don\'t need to be home.'); }
+    else if (it.k === 'h') { withMe++; lines.push((day(a[0]) ? 'Picked up ' + niceDay(a[0]) + '. ' : '') + 'I\'m getting it photographed and listed.'); }
+    else if (it.k === 'l') {
+      withMe++;
+      lines.push('Listed' + (num(a[1]) != null ? ' at ' + cash(num(a[1])) : '') + (a[2] ? ' as an auction' : '') + '.');
+      if (day(a[0])) { const by = plusDays(a[0], st.unsold); lines.push(st.asOf && by <= st.asOf ? 'It\'s been ' + st.unsold + ' days since pickup. I\'ll text you about taking it back or donating it.' : 'If it hasn\'t sold by ' + niceDay(by) + ', I\'ll text you.'); }
+      if (/^\d{6,15}$/.test(String(a[3] || ''))) link = 'https://www.ebay.com/itm/' + a[3];
+    }
+    else if (it.k === 's') {
+      sold++; const mine = num(a[1]); if (mine != null) coming += mine;
+      lines.push('Sold for ' + cash(num(a[0]) || 0) + '. ' + (mine != null ? 'Your ' + pctOf(a[4]) + '% after eBay fees and shipping: ' + cash(mine) + '.' : 'I\'ll have your exact share once the eBay fees and shipping cost are in.'));
+      lines.push('The buyer can still return it' + (day(a[2]) ? ' until about ' + niceDay(a[2]) : '') + '.' + (day(a[3]) ? ' Payday after that: ' + niceDay(a[3]) + '.' : ''));
+    }
+    else if (it.k === 'r') {
+      sold++; const mine = num(a[1]) || 0; coming += mine;
+      lines.push('Sold for ' + cash(num(a[0]) || 0) + '. Your ' + pctOf(a[3]) + '%: ' + cash(mine) + '.');
+      lines.push('It\'s past the return window, so it goes out on the next payday' + (day(a[2]) ? ', ' + niceDay(a[2]) : '') + '.');
+    }
+    else if (it.k === 'd') { sold++; const mine = num(a[1]) || 0; paid += mine; lines.push('Sold for ' + cash(num(a[0]) || 0) + '. Paid you ' + cash(mine) + (day(a[2]) ? ' on ' + niceDay(a[2]) : '') + '.'); }
+    else if (it.k === 'b') { withMe++; lines.push(a[0] ? 'The buyer sent it back and it came back damaged. Text me: do you want to pick it up, or should I sell it as-is?' : 'The buyer sent it back. I\'ll list it again, and you get paid once it sells again.'); }
+    else if (it.k === 'g') { g = 'z'; lines.push('Given back to you' + (day(a[0]) ? ' on ' + niceDay(a[0]) : '') + '.'); }
+    else if (it.k === 'o') { g = 'z'; lines.push('Donated' + (day(a[0]) ? ' on ' + niceDay(a[0]) : '') + '.'); }
+    else if (it.k === 'x') {
+      g = 'z'; const mine = num(a[0]) || 0; if (a[1]) paid += mine; else coming += mine;
+      lines.push((a[3] ? 'Lost or broken in shipping. Your share of what was paid back: ' : 'Damaged while I had it. Its fair value: ') + cash(mine) + '.' + (a[1] ? ' Paid' + (day(a[2]) ? ' on ' + niceDay(a[2]) : '') + '.' : ' It goes out on the next payday.'));
+    }
+    else continue;
+    (cards[g] = cards[g] || []).push(h('div', { class: 'st-item' },
+      h('div', { class: 'top' }, h('b', null, it.title), it.tag ? h('span', { class: 'tag' }, it.tag) : null),
+      lines.map(l => h('p', null, l)),
+      link ? h('p', null, h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, 'See the listing on eBay')) : null));
+  }
+  const total = st.items.length;
+  return [h('section', { class: 'screen' },
+    h('h1', null, (st.name ? 'Hi ' + st.name + '. ' : '') + 'Here\'s your stuff.'),
+    h('p', { class: 'lede' }, (st.asOf ? 'As of ' + niceDay(st.asOf) + '. ' : '') + 'This shows how things stood when I texted you the link. Text me at ' + BIZ.phoneShow + ' for a fresh one.'),
+    h('div', { class: 'summary' }, h('dl', null,
+      h('dt', null, 'Items'), h('dd', null, total + (total === 1 ? ' item' : ' items') + (sold ? ', ' + sold + ' sold' : '') + (withMe ? ', ' + withMe + ' with me now' : '')),
+      h('dt', null, 'Paid so far'), h('dd', null, h('b', null, cash(paid))),
+      h('dt', null, 'Coming to you'), h('dd', null, h('b', null, cash(coming)), coming && st.payday ? ' (next payday ' + niceDay(st.payday) + ')' : ''))),
+    total ? GROUPS.filter(g => cards[g[0]]).map(g => [h('h2', { class: 'st-group' + (g[0] === 'r' || g[0] === 'd' ? ' ok' : '') }, g[1], h('span', null, String(cards[g[0]].length))), cards[g[0]]])
+      : h('p', { class: 'none', style: 'margin-top:18px' }, 'Nothing on your list yet.'),
+    h('details', { class: 'terms' }, h('summary', null, 'How the money works'),
+      h('ul', null,
+        h('li', null, 'You get ' + (st.share != null ? st.share : BIZ.share) + '% of what\'s left after eBay fees and shipping. I pay for boxes and packing.'),
+        h('li', null, 'I pay every two weeks, once the buyer\'s return window has passed.'),
+        h('li', null, 'If a buyer sends something back, you get paid once it sells again.'),
+        h('li', null, 'If something hasn\'t sold after ' + st.unsold + ' days, I\'ll text you. You can take it back, or I\'ll donate it.'))),
+    h('div', { class: 'foot' },
+      h('p', null, 'Questions? Text me at ', h('a', { href: 'sms:+1' + BIZ.phone }, BIZ.phoneShow), '.'),
+      h('p', null, 'Nothing on this page is stored online. It all came inside the link I texted you, so keep that link to yourself.')))];
+}
+
 /* ---------- the message ---------- */
 function message() {
   const its = realItems(), day = S.date ? longDate(S.date) : '', w = BIZ.windows[S.slot];
   const lines = ['Hi! Pickup request for ' + BIZ.name + '.', '',
     'Name: ' + S.name.trim(), 'Phone: ' + fmtPhone(S.phone), 'Address: ' + S.address.trim().replace(/\s*\n\s*/g, ', ')];
   if (S.porch.trim()) lines.push('Where to look: ' + S.porch.trim());
-  lines.push('Pickup: ' + (day ? day + (w ? ', ' + w[1] : '') : 'please suggest a day'), '', 'My stuff (' + its.length + (its.length === 1 ? ' item' : ' items') + '):');
+  lines.push('Pickup: ' + (day ? day + (w ? ', ' + w[1] : '') : 'please suggest a day'));
+  if (S.agree) lines.push('Agreement: read and agreed ' + longDate(ymd(new Date())) + ' (I get ' + BIZ.share + '%)',
+    'Auction: ' + (S.auction === 'auto' ? 'no need to ask' : 'text me first'),
+    'Pay me by: ' + payName(S.pay) + (S.pay !== 'cash' && S.payHandle.trim() ? ' (' + S.payHandle.trim().replace(/[()\n]/g, ' ') + ')' : ''));
+  lines.push('', 'My stuff (' + its.length + (its.length === 1 ? ' item' : ' items') + '):');
   its.forEach((it, i) => {
     const n = it.photos.length, worth = Number(it.worth);
     lines.push((i + 1) + '. ' + ((it.title || '').trim() || 'See photo') + (n ? ' (' + n + (n === 1 ? ' photo' : ' photos') + ')' : '') + (worth > 0 ? ', about $' + Math.round(worth) : ''));
@@ -406,7 +573,8 @@ function sendScreen() {
         h('dt', null, 'Items'), h('dd', null, its.length + (its.length === 1 ? ' item' : ' items') + (n ? ', ' + n + (n === 1 ? ' photo' : ' photos') : '')),
         h('dt', null, 'Pickup'), h('dd', null, S.date ? day.replace(/, \d{4}$/, '') + (w ? ', ' + w[1] : '') : day),
         h('dt', null, 'Address'), h('dd', null, S.address.trim().replace(/\s*\n\s*/g, ', ')),
-        h('dt', null, 'Name'), h('dd', null, S.name.trim() + ', ' + fmtPhone(S.phone))),
+        h('dt', null, 'Name'), h('dd', null, S.name.trim() + ', ' + fmtPhone(S.phone)),
+        h('dt', null, 'Agreement'), h('dd', null, 'Agreed. Paid by ' + payName(S.pay).toLowerCase() + '.')),
       thumbs,
       h('button', { class: 'edit', type: 'button', on: { click: () => go(1) } }, 'Change something')),
     h('div', { class: 'send' }, stepA, stepB),
@@ -432,7 +600,7 @@ async function copyMsg() {
 }
 async function startOver() {
   for (const it of S.items) for (const pid of it.photos) await delPhoto(pid);
-  S = { step: 0, items: [], address: S.address, porch: S.porch, date: '', slot: -1, name: S.name, phone: S.phone, sentText: false, sentPhotos: false };
+  S = { ver: 2, step: 0, items: [], address: S.address, porch: S.porch, date: '', slot: -1, name: S.name, phone: S.phone, auction: S.auction, pay: S.pay, payHandle: S.payHandle, agree: false, sentText: false, sentPhotos: false };
   save(); go(0);
 }
 
@@ -458,12 +626,23 @@ function check(step) {
     S.phone = fmtPhone(S.phone); save();
     return true;
   }
+  if (step === 'terms') {
+    const err = $('#termsErr');
+    if (!S.auction) { err.textContent = 'In part 2, pick what I should do before an auction.'; return false; }
+    if (!S.pay) { err.textContent = 'In part 4, pick how you want to get paid.'; return false; }
+    if (!S.agree) { err.textContent = 'Tick the box to agree, or text me at ' + BIZ.phoneShow + ' with questions.'; return false; }
+    return true;
+  }
   return true;
 }
-$('#next').addEventListener('click', () => { if (check(STEPS[S.step])) go(S.step + 1); });
+$('#next').addEventListener('click', () => {
+  if (statusView) { statusView = null; go(0); return; }
+  if (check(STEPS[S.step])) go(S.step + 1);
+});
 $('#back').addEventListener('click', () => go(S.step - 1));
 
-openDb().then(db => { idb = db; render(); });
+if (STATUS_CODE) { statusView = { loading: true, bad: false, items: [] }; unpackStatus(STATUS_CODE).then(st => { statusView = st; render(); window.scrollTo(0, 0); }).catch(() => { statusView = { bad: true }; render(); }); }
+openDb().then(db => { idb = db; if (!statusView) render(); });
 render();
 })();
 </script>
