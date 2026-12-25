@@ -83,6 +83,7 @@ textarea{min-height:96px;resize:vertical}
 input.bad:focus{box-shadow:0 0 0 3px rgba(163,35,26,.35)}
 .money input.bad{color:var(--bad)}
 
+.need{margin-top:14px;font-weight:600;font-size:16px}
 .another{width:100%;margin-top:16px;min-height:60px;border:2.5px solid var(--ink);background:var(--card);border-radius:14px;font-weight:600;font-size:19px;cursor:pointer}
 .tip{margin-top:16px;padding:12px 14px;border-left:6px solid var(--curb);background:var(--card);border-radius:0 10px 10px 0;font-size:16px;color:var(--muted)}
 .tip b{color:var(--ink)}
@@ -177,6 +178,7 @@ const BIZ = {
   windows: [['Morning', '9am–12pm'], ['Midday', '12–3pm'], ['Afternoon', '3–6pm'], ['Evening', '6–8pm']],
   week: '7444447',                // Sun..Sat, one hex digit each: 1 morning, 2 midday, 4 afternoon, 8 evening
   ahead: 14,                      // how many days ahead they can pick
+  lead: 2,                        // earliest pickup is this many days out, so there is time to text back first
   busy: []                        // yyyymmdd dates with no pickups
 };
 (function readLink() {
@@ -189,7 +191,7 @@ const STATUS_CODE = new URLSearchParams(location.hash.slice(1)).get('s') || '';
 
 /* ---------- state, kept on this phone so nothing is lost if they leave ---------- */
 const KEY = 'cc-pickup-v1';
-let S = { ver: 2, step: 0, items: [], address: '', porch: '', date: '', slot: -1, name: '', phone: '', auction: '', pay: '', payHandle: '', agree: false, sentText: false, sentPhotos: false };
+let S = { ver: 2, step: 0, items: [], address: '', porch: '', date: '', slot: -1, name: '', phone: '', auction: '', pay: '', payHandle: '', agree: false, opened: false, sentText: false, sentPhotos: false };
 const urls = new Map();     // photo id -> object URL
 const blobs = new Map();    // photo id -> File
 try {
@@ -256,7 +258,7 @@ const photoCount = () => S.items.reduce((a, i) => a + i.photos.length, 0);
 /* ---------- pickup days ---------- */
 function openDays() {
   const out = [], start = new Date(); start.setHours(0, 0, 0, 0);
-  for (let k = 1; k <= BIZ.ahead; k++) {
+  for (let k = BIZ.lead; k <= BIZ.ahead; k++) {
     const d = new Date(start); d.setDate(d.getDate() + k);
     const mask = parseInt(BIZ.week[d.getDay()], 16) || 0;
     if (mask && !BIZ.busy.includes(ymd(d))) out.push({ id: ymd(d), d, mask });
@@ -266,10 +268,12 @@ function openDays() {
 
 /* ---------- screens ---------- */
 const STEPS = ['welcome', 'stuff', 'where', 'you', 'terms', 'send'];
+let staleDay = false;     // the day they picked earlier is no longer open
 let statusView = null;   // set when the link carries a status snapshot
 function go(n) { S.step = Math.max(0, Math.min(STEPS.length - 1, n)); save(); render(); window.scrollTo(0, 0); const h1 = $('#app h1'); if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); } }
 
 function render() {
+  if (!statusView && S.step >= 3 && S.date && !S.sentText && !openDays().some(d => d.id === S.date)) { S.date = ''; S.slot = -1; S.step = 2; staleDay = true; save(); }
   const step = STEPS[S.step], app = $('#app');
   const back = $('#back'), next = $('#next');
   if (statusView) {
@@ -281,7 +285,7 @@ function render() {
   $('#stepLabel').textContent = S.step >= 1 && S.step <= 4 ? 'Step ' + S.step + ' of 4' : '';
   back.hidden = S.step === 0 || step === 'send';
   $('#bar').hidden = step === 'send';
-  next.textContent = { welcome: 'Start listing', stuff: 'Next', where: 'Next', you: 'Next', terms: 'Review' }[step] || '';
+  next.textContent = { welcome: 'Request a pickup', stuff: 'Next', where: 'Next', you: 'Next', terms: 'Review' }[step] || '';
   app.replaceChildren(...{ welcome, stuff, where, you, terms, send: sendScreen }[step]());
   if (step === 'stuff') fillThumbs();
 }
@@ -289,11 +293,13 @@ function render() {
 function welcome() {
   return [h('section', { class: 'screen' },
     h('h1', null, 'Sell your stuff without lifting a finger'),
-    h('p', { class: 'lede' }, 'I pick it up from your porch, sell it on eBay, and send you ' + BIZ.share + '% of what\'s left after eBay fees and shipping.'),
+    h('p', { class: 'lede' }, 'I pick it up from your porch and sell it on eBay. You get ' + BIZ.share + '% of the sale after eBay\'s fees and shipping come out.'),
+    h('p', { class: 'lede', style: 'font-size:16px' }, 'Example: it sells for $50, eBay fees and shipping take $17, so $33 is left and you get $' + (33 * BIZ.share / 100).toFixed(2) + '.'),
     h('ol', { class: 'how' },
       li('1', 'Show me what you have', 'A photo or two of each thing. Takes about 2 minutes.'),
       li('2', 'Pick a pickup day', 'You don\'t need to be home. Just leave it on the porch.'),
-      li('3', 'I text you back', 'I\'ll let you know what I can take and confirm the day.')),
+      li('3', 'Read the short agreement', 'Two choices and a tick box. No printing.'),
+      li('4', 'I text you back', 'I\'ll let you know what I can take and confirm the day.')),
     S.items.length ? h('p', { class: 'tip' }, h('b', null, 'Welcome back. '), 'Your request is saved right where you left it.') : null,
     h('details', { class: 'terms' }, h('summary', null, 'How you get paid'),
       h('ul', null,
@@ -301,7 +307,7 @@ function welcome() {
         h('li', null, 'I pay every two weeks, by Venmo or Zelle, once the buyer\'s return window has passed. The first payment is usually 5–6 weeks after pickup.'),
         h('li', null, 'If something hasn\'t sold after 90 days, I\'ll text you. You can take it back, or I\'ll donate it.'),
         h('li', null, 'The agreement is short. You read it and agree at the end of this form.'))),
-    h('p', { class: 'lede', style: 'font-size:16px;margin-top:16px' }, 'Already selling with me? Your status link comes by text. Text me at ' + BIZ.phoneShow + ' for a fresh one.'))];
+    h('p', { class: 'lede', style: 'font-size:16px;margin-top:16px' }, 'Already selling with me? Text me at ' + BIZ.phoneShow + ' and I\'ll send a link that shows where your items stand.'))];
 }
 function li(n, b, s) { return h('li', null, h('span', { class: 'n', 'aria-hidden': 'true' }, n), h('div', null, h('b', null, b), h('span', null, s))); }
 
@@ -312,10 +318,18 @@ function stuff() {
     h('p', { class: 'lede' }, 'Add a photo of each thing and say what it is. Add a note if there\'s anything I should know.'),
     S.items.map((it, i) => itemCard(it, i)),
     h('button', { class: 'another', type: 'button', on: { click: () => { S.items.push({ id: newId(), title: '', worth: '', photos: [] }); save(); render(); const cards = document.querySelectorAll('.item'); cards[cards.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); } } }, '+ Add another item'),
-    h('p', { class: 'tip' }, h('b', null, 'What I can take: '), 'things that sell for $' + BIZ.minValue + ' or more, fit in a moving box, and weigh under 30 lb. A pickup is ' + BIZ.minItems + ' items or more. Not sure about something? Add it anyway and I\'ll tell you.'),
+    h('p', { class: 'tip' }, h('b', null, 'What I can take: '), 'things that should sell for $' + BIZ.minValue + ' or more, fit in a moving box, and weigh under 30 lb. Not sure about something? Add it anyway and I\'ll tell you.'),
+    h('p', { class: 'need', id: 'minNote', role: 'status' }, minNote()),
     h('p', { class: 'err', id: 'stuffErr', role: 'alert' }))];
 }
-const LOW_MSG = 'Items must be at least $' + BIZ.minValue;
+const LOW_MSG = 'I only take things that should sell for $' + BIZ.minValue + ' or more';
+function minNote() {
+  const its = realItems(), n = its.length;
+  if (n < BIZ.minItems) return 'A pickup needs ' + BIZ.minItems + ' items or more, worth about $' + BIZ.minTotal + ' together. You have ' + n + ' so far.';
+  const vals = its.map(i => Number(i.worth));
+  if (vals.every(v => v > 0)) { const t = vals.reduce((a, v) => a + v, 0); if (t < BIZ.minTotal) return 'Your items add up to about $' + Math.round(t) + '. A pickup needs about $' + BIZ.minTotal + ' together.'; }
+  return '';
+}
 const tooLow = v => String(v == null ? '' : v).trim() !== '' && Number(v) < BIZ.minValue;
 function itemCard(it, i) {
   const fileId = 'file-' + it.id;
@@ -328,7 +342,7 @@ function itemCard(it, i) {
     input, pics,
     h('label', { class: 'q', for: 't-' + it.id }, 'What is it?'),
     h('input', { type: 'text', id: 't-' + it.id, value: it.title, placeholder: 'For example: KitchenAid mixer, red', autocomplete: 'off', enterkeyhint: 'next', on: { input: e => { it.title = e.target.value; e.target.classList.remove('bad'); save(); } } }),
-    h('label', { class: 'q', for: 'w-' + it.id }, 'What do you think it\'s worth? ', h('small', null, '(optional)')),
+    h('label', { class: 'q', for: 'w-' + it.id }, 'What do you think it would sell for? ', h('small', null, '(optional)')),
     h('div', { class: 'money' }, h('span', { 'aria-hidden': 'true' }, '$'), h('input', { type: 'number', id: 'w-' + it.id, value: it.worth, inputmode: 'decimal', min: '0', step: '1', placeholder: 'Not sure', class: tooLow(it.worth) ? 'bad' : '', 'aria-describedby': 'we-' + it.id, on: { input: e => { it.worth = e.target.value; save(); const low = tooLow(it.worth); e.target.classList.toggle('bad', low); $('#we-' + it.id).textContent = low ? LOW_MSG : ''; } } })),
     h('p', { class: 'err', id: 'we-' + it.id, role: 'alert' }, tooLow(it.worth) ? LOW_MSG : ''),
     h('label', { class: 'q', for: 'n-' + it.id }, 'Anything I should know? ', h('small', null, '(optional)')),
@@ -338,7 +352,7 @@ async function addPhotos(it, files) {
   const list = [...(files || [])].filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name));
   for (const f of list.slice(0, 12)) { const pid = newId(); blobs.set(pid, f); urls.set(pid, URL.createObjectURL(f)); it.photos.push(pid); await putPhoto(pid, f); }
   if (list.length > 12) toast('Added the first 12 photos.');
-  save(); render();
+  unsend(); save(); render();
 }
 function removePhoto(it, pid) { it.photos = it.photos.filter(p => p !== pid); delPhoto(pid); save(); render(); }
 function removeItem(it) {
@@ -360,7 +374,7 @@ function where() {
   return [h('section', { class: 'screen' },
     h('h1', null, 'Where and when?'),
     h('label', { class: 'q', for: 'addr' }, 'Pickup address'),
-    h('textarea', { id: 'addr', rows: 2, autocomplete: 'street-address', placeholder: 'Street, town', value: S.address, on: { input: e => { S.address = e.target.value; e.target.classList.remove('bad'); save(); } } }),
+    h('textarea', { id: 'addr', rows: 2, autocomplete: 'street-address', placeholder: '12 Elm St, Apex', value: S.address, on: { input: e => { S.address = e.target.value; e.target.classList.remove('bad'); save(); } } }),
     h('label', { class: 'q', for: 'porch' }, 'Where will you leave it? ', h('small', null, '(optional)')),
     h('input', { type: 'text', id: 'porch', placeholder: 'Front porch, by the blue bench', value: S.porch, on: { input: e => { S.porch = e.target.value; save(); } } }),
     h('p', { class: 'q', id: 'daylabel' }, 'Pick a day'),
@@ -370,12 +384,12 @@ function where() {
     day ? [h('p', { class: 'q', id: 'slotlabel' }, 'About what time?'),
       h('div', { class: 'slots', role: 'group', 'aria-labelledby': 'slotlabel' }, slots.map(x => h('button', { type: 'button', class: 'slot', 'aria-pressed': String(S.slot === x.k), on: { click: () => { S.slot = x.k; save(); render(); } } }, x.w[0], h('span', null, x.w[1]))))] : null,
     h('p', { class: 'tip' }, h('b', null, 'You don\'t need to be home. '), 'Put everything out a little before the time you pick. I\'ll text you when it\'s picked up.'),
-    h('p', { class: 'err', id: 'whereErr', role: 'alert' }))];
+    h('p', { class: 'err', id: 'whereErr', role: 'alert' }, staleDay ? 'The pickup day you chose is no longer open. Please pick a new one.' : ''))];
 }
 
 function you() {
   return [h('section', { class: 'screen' },
-    h('h1', null, 'Last thing: who are you?'),
+    h('h1', null, 'Who are you?'),
     h('p', { class: 'lede' }, 'So I know who to text back.'),
     h('label', { class: 'q', for: 'name' }, 'Your name'),
     h('input', { type: 'text', id: 'name', autocomplete: 'name', autocapitalize: 'words', value: S.name, enterkeyhint: 'next', on: { input: e => { S.name = e.target.value; e.target.classList.remove('bad'); save(); } } }),
@@ -396,22 +410,22 @@ function terms() {
     h('p', { class: 'lede' }, 'This is between me (' + BIZ.name + ') and you. Read it, make two choices, and tick the box at the bottom.'),
     h('div', { class: 'agr' },
       sec('1. What I\'ll take',
-        h('p', null, 'Text me photos of your stuff at ' + BIZ.phoneShow + ' and I\'ll let you know what I can take. I only take things I think will sell for $' + BIZ.minValue + ' or more, and that\'s my call. Each item has to fit in a standard box (about 24 × 18 × 18 inches) and weigh under 30 lbs. Pickups need at least ' + BIZ.minItems + ' items worth about $' + BIZ.minTotal + ' total in expected sales.'),
+        h('p', null, 'Send me photos of your stuff and I\'ll let you know what I can take. I only take things I think will sell for $' + BIZ.minValue + ' or more, and that\'s my call. Each item has to fit in a standard box (about 24 × 18 × 18 inches) and weigh under 30 lbs. Pickups need at least ' + BIZ.minItems + ' items worth about $' + BIZ.minTotal + ' total in expected sales.'),
         h('p', null, h('b', null, 'Porch pickup: '), 'you don\'t have to be home. Leave everything on your porch at a time we agree on, and I\'ll grab it.')),
       sec('2. Selling it',
         h('p', null, 'I list everything on eBay and set the prices. I handle the photos, buyer questions, packing and shipping. You don\'t have to do anything.'),
         h('p', { id: 'auctionlabel' }, 'If something doesn\'t sell, I may switch it to an auction so it sells faster, which can mean a lower price. Pick one:'),
         h('div', { class: 'pick', role: 'group', 'aria-labelledby': 'auctionlabel' },
-          pickBtn('auction', 'ask', 'Text me before you auction anything.'),
-          pickBtn('auction', 'auto', 'No need to ask.', 'Auction it at a starting price you choose.'))),
+          pickBtn('auction', 'ask', 'Ask me first.', 'Text me before auctioning anything.'),
+          pickBtn('auction', 'auto', 'No need to ask.', BIZ.name + ' picks the starting price.'))),
       sec('3. The split',
         h('p', null, 'When something sells, I take out eBay\'s fees and the shipping cost. ', h('b', null, 'Whatever\'s left, you get ' + BIZ.share + '% and I keep ' + (100 - BIZ.share) + '%.'), ' I pay for the boxes and packing stuff.')),
       sec('4. Getting paid',
         h('p', null, 'I pay you every two weeks for anything that sold and is past the buyer\'s return window. Between selling, the return window and the payout schedule, expect your first payment ', h('b', null, '5–6 weeks after pickup at the earliest'), '. You\'ll get a list of what sold and for how much.'),
         h('p', { id: 'paylabel' }, 'How you want to get paid:'),
         h('div', { class: 'pick payrow', role: 'group', 'aria-labelledby': 'paylabel' }, PAYS.map(p => pickBtn('pay', p[0], p[1]))),
-        handleLabel ? [h('label', { class: 'q', for: 'payHandle' }, handleLabel + ' ', h('small', null, '(optional, you can text it later)')),
-          h('input', { type: 'text', id: 'payHandle', value: S.payHandle, autocomplete: 'off', autocapitalize: 'off', on: { input: e => { S.payHandle = e.target.value; save(); } } })] : null),
+        handleLabel ? [h('label', { class: 'q', for: 'payHandle' }, handleLabel + ' ', S.pay === 'other' ? null : h('small', null, '(optional, you can text it later)')),
+          h('input', { type: 'text', id: 'payHandle', value: S.payHandle, autocomplete: 'off', autocapitalize: 'off', on: { input: e => { S.payHandle = e.target.value; e.target.classList.remove('bad'); save(); } } })] : null),
       sec('5. Returns',
         h('p', null, 'If a buyer sends something back, you get paid for it once it sells again. If it comes back broken, I\'ll let you know, and you can either pick it up or I can try to sell it again as damaged. I\'ll reach out to the buyer and try to sort out any issues, but accidents happen.')),
       sec('6. Unsold items',
@@ -419,7 +433,7 @@ function terms() {
       sec('7. If something gets damaged',
         h('p', null, 'I\'ll be careful with your stuff. If something gets damaged while it\'s in my possession, I\'ll pay you its fair value, based on what the same item most recently sold for on eBay. I\'m not on the hook for normal wear or for damage the shipping company causes. If eBay or the shipping company pays us back for something lost or broken, you get ' + BIZ.share + '% of that and I keep ' + (100 - BIZ.share) + '%.')),
       sec('Your stuff',
-        h('p', null, 'This covers the items I text you back that I can take.'))),
+        h('p', null, 'This covers the items I confirm by text.'))),
     h('label', { class: 'agree', for: 'agree' },
       h('input', { type: 'checkbox', id: 'agree', checked: !!S.agree, on: { change: e => { S.agree = e.target.checked; save(); $('#termsErr').textContent = ''; } } }),
       h('span', null, 'I\'ve read this and I agree.', h('small', null, (S.name.trim() || 'You') + ', ' + longDate(ymd(new Date()))))),
@@ -557,13 +571,25 @@ function sendScreen() {
       h('button', { class: 'another', type: 'button', style: 'margin-top:0', on: { click: () => { S.sentText = false; S.sentPhotos = false; save(); render(); window.scrollTo(0, 0); } } }, 'Back')),
     foot())];
 
-  const stepA = h('div', { class: 'sendstep ' + (S.sentText ? 'done' : 'on') },
-    h('h3', null, h('span', { class: 'n' }, S.sentText ? '✓' : '1'), S.sentText ? 'Request sent' : 'Text me your request'),
-    h('p', null, S.sentText ? 'If Messages didn\'t open, tap the button again.' : 'Your Messages app opens with everything filled in. Just tap send.'),
-    h('a', { class: 'btn' + (S.sentText ? ' ghost' : ''), href: smsLink(), on: { click: () => { S.sentText = true; save(); setTimeout(render, 800); } } }, icon(CHAT), S.sentText ? 'Open Messages again' : 'Text your request'),
-    h('button', { class: 'small-link', type: 'button', on: { click: copyMsg } }, 'Messages won\'t open? Copy the request instead'));
+  const copyLink = h('button', { class: 'small-link', type: 'button', on: { click: copyMsg } }, 'Messages won\'t open? Copy the request instead');
+  const stepA = S.sentText
+    ? h('div', { class: 'sendstep done' },
+        h('h3', null, h('span', { class: 'n' }, '✓'), 'Request sent'),
+        h('button', { class: 'small-link', type: 'button', on: { click: () => { S.sentText = false; save(); render(); } } }, 'I didn\'t send it yet'))
+    : S.opened
+    ? h('div', { class: 'sendstep on' },
+        h('h3', null, h('span', { class: 'n' }, '1'), 'Did it send?'),
+        h('p', null, 'Tap the send arrow in Messages, then come back here.'),
+        h('button', { class: 'btn', type: 'button', on: { click: () => { S.sentText = true; save(); render(); } } }, 'Yes, I sent it'),
+        h('a', { class: 'btn ghost', href: smsLink() }, icon(CHAT), 'Open Messages again'),
+        copyLink)
+    : h('div', { class: 'sendstep on' },
+        h('h3', null, h('span', { class: 'n' }, '1'), 'Text me your request'),
+        h('p', null, 'Your Messages app opens with everything filled in. Just tap send.'),
+        h('a', { class: 'btn', href: smsLink(), on: { click: () => { S.opened = true; save(); setTimeout(render, 800); } } }, icon(CHAT), 'Text your request'),
+        copyLink);
 
-  const stepB = n ? h('div', { class: 'sendstep ' + (S.sentPhotos ? 'done' : (S.sentText ? 'on' : '')) },
+  const stepB = n ? h('div', { class: 'sendstep ' + (S.sentPhotos ? 'done' : (S.sentText || S.opened ? 'on' : '')) },
     h('h3', null, h('span', { class: 'n' }, S.sentPhotos ? '✓' : '2'), 'Send the photos'),
     canShareFiles()
       ? [h('p', null, 'Tap the button. In the row of people at the top, tap the chat with ' + BIZ.phoneShow + ' (the one you just started).'),
@@ -582,7 +608,7 @@ function sendScreen() {
         h('dt', null, 'Pickup'), h('dd', null, S.date ? day.replace(/, \d{4}$/, '') + (w ? ', ' + w[1] : '') : day),
         h('dt', null, 'Address'), h('dd', null, S.address.trim().replace(/\s*\n\s*/g, ', ')),
         h('dt', null, 'Name'), h('dd', null, S.name.trim() + ', ' + fmtPhone(S.phone)),
-        h('dt', null, 'Agreement'), h('dd', null, 'Agreed. Paid by ' + payName(S.pay).toLowerCase() + '.')),
+        h('dt', null, 'Agreement'), h('dd', null, 'Agreed. Pay me by ' + (S.pay === 'other' ? '' : payName(S.pay)) + (S.payHandle.trim() ? (S.pay === 'other' ? S.payHandle.trim() : ' (' + S.payHandle.trim() + ')') : '') + '.')),
       thumbs,
       h('button', { class: 'edit', type: 'button', on: { click: () => go(1) } }, 'Change something')),
     h('div', { class: 'send' }, stepA, stepB),
@@ -605,12 +631,12 @@ async function sharePhotos() {
 }
 async function copyMsg() {
   const t = message();
-  try { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a text to ' + BIZ.phoneShow + '.'); S.sentText = true; save(); setTimeout(render, 1200); }
+  try { await navigator.clipboard.writeText(t); toast('Copied. Paste it in a text to ' + BIZ.phoneShow + '.'); S.opened = true; save(); setTimeout(render, 1200); }
   catch (e) { window.prompt('Copy this and text it to ' + BIZ.phoneShow + ':', t); }
 }
 async function startOver() {
   for (const it of S.items) for (const pid of it.photos) await delPhoto(pid);
-  S = { ver: 2, step: 0, items: [], address: S.address, porch: S.porch, date: '', slot: -1, name: S.name, phone: S.phone, auction: S.auction, pay: S.pay, payHandle: S.payHandle, agree: false, sentText: false, sentPhotos: false };
+  S = { ver: 2, step: 0, items: [], address: S.address, porch: S.porch, date: '', slot: -1, name: S.name, phone: S.phone, auction: S.auction, pay: S.pay, payHandle: S.payHandle, agree: false, opened: false, sentText: false, sentPhotos: false };
   save(); go(0);
 }
 
@@ -626,14 +652,15 @@ function check(step) {
   }
   if (step === 'where') {
     const err = $('#whereErr');
-    if (S.address.trim().length < 5) { err.textContent = 'Please add the pickup address.'; $('#addr').classList.add('bad'); $('#addr').focus(); return false; }
+    const ad = S.address.trim();
+    if (ad.length < 10 || !/\d/.test(ad) || ad.split(/[\s,]+/).filter(Boolean).length < 3) { err.textContent = 'Please add the full address: number, street and town.'; $('#addr').classList.add('bad'); $('#addr').focus(); return false; }
     if (openDays().length && !S.date) { err.textContent = 'Please pick a day.'; return false; }
     if (S.date && S.slot < 0) { err.textContent = 'Please pick a time.'; return false; }
     return true;
   }
   if (step === 'you') {
     const err = $('#youErr');
-    if (!S.name.trim()) { err.textContent = 'Please add your name.'; $('#name').classList.add('bad'); $('#name').focus(); return false; }
+    if (S.name.trim().length < 2) { err.textContent = 'Please add your name.'; $('#name').classList.add('bad'); $('#name').focus(); return false; }
     if (String(S.phone).replace(/\D/g, '').length < 10) { err.textContent = 'Please add your 10-digit cell number.'; $('#phone').classList.add('bad'); $('#phone').focus(); return false; }
     S.phone = fmtPhone(S.phone); save();
     return true;
@@ -642,6 +669,7 @@ function check(step) {
     const err = $('#termsErr');
     if (!S.auction) { err.textContent = 'In part 2, pick what I should do before an auction.'; return false; }
     if (!S.pay) { err.textContent = 'In part 4, pick how you want to get paid.'; return false; }
+    if (S.pay === 'other' && !S.payHandle.trim()) { err.textContent = 'In part 4, tell me how you want to be paid.'; const el = $('#payHandle'); if (el) { el.classList.add('bad'); el.focus(); } return false; }
     if (!S.agree) { err.textContent = 'Tick the box to agree, or text me at ' + BIZ.phoneShow + ' with questions.'; return false; }
     return true;
   }
@@ -652,6 +680,10 @@ $('#next').addEventListener('click', () => {
   if (check(STEPS[S.step])) go(S.step + 1);
 });
 $('#back').addEventListener('click', () => go(S.step - 1));
+/* anything changed after the request was opened or sent has to be sent again */
+function unsend() { if (S.opened || S.sentText || S.sentPhotos) { S.opened = false; S.sentText = false; S.sentPhotos = false; save(); } }
+$('#app').addEventListener('input', () => { unsend(); const el = $('#minNote'); if (el) el.textContent = minNote(); });
+$('#app').addEventListener('click', e => { if (e.target.closest('.day')) staleDay = false; if (e.target.closest('.day,.slot,.remove,.pic button')) unsend(); }, true);
 $('#home').addEventListener('click', () => { statusView = null; go(0); });
 
 if (STATUS_CODE) { statusView = { loading: true, bad: false, items: [] }; unpackStatus(STATUS_CODE).then(st => { statusView = st; render(); window.scrollTo(0, 0); }).catch(() => { statusView = { bad: true }; render(); }); }
