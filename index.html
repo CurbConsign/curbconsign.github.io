@@ -548,7 +548,8 @@ function sendScreen() {
     h('h1', null, 'Thanks, ' + (S.name.trim().split(/\s+/)[0] || 'friend') + '!'),
     h('p', { class: 'lede' }, 'I\'ll text you back within a day about what I can take and to confirm ' + (S.date ? day.replace(/, \d{4}$/, '') : 'a pickup day') + '.'),
     h('p', { class: 'lede' }, 'Didn\'t mean to send it yet? Just text me at ' + BIZ.phoneShow + '.'),
-    h('div', { class: 'send' }, h('button', { class: 'btn ghost', type: 'button', on: { click: startOver } }, 'Start a new request')),
+    h('div', { class: 'send' }, h('button', { class: 'btn ghost', type: 'button', on: { click: startOver } }, 'Start a new request'),
+      h('button', { class: 'another', type: 'button', style: 'margin-top:0', on: { click: () => { S.sentText = false; S.sentPhotos = false; save(); render(); window.scrollTo(0, 0); } } }, 'Back')),
     foot())];
 
   const stepA = h('div', { class: 'sendstep ' + (S.sentText ? 'done' : 'on') },
@@ -579,6 +580,7 @@ function sendScreen() {
       thumbs,
       h('button', { class: 'edit', type: 'button', on: { click: () => go(1) } }, 'Change something')),
     h('div', { class: 'send' }, stepA, stepB),
+    h('button', { class: 'another', type: 'button', on: { click: () => go(S.step - 1) } }, 'Back'),
     foot())];
 }
 function foot() {
