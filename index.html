@@ -80,6 +80,8 @@ textarea{min-height:96px;resize:vertical}
 .money input{padding-left:30px}
 .err{color:var(--bad);font-weight:600;margin-top:8px;font-size:16px}
 .bad{border-color:var(--bad)!important}
+input.bad:focus{box-shadow:0 0 0 3px rgba(163,35,26,.35)}
+.money input.bad{color:var(--bad)}
 
 .another{width:100%;margin-top:16px;min-height:60px;border:2.5px solid var(--ink);background:var(--card);border-radius:14px;font-weight:600;font-size:19px;cursor:pointer}
 .tip{margin-top:16px;padding:12px 14px;border-left:6px solid var(--curb);background:var(--card);border-radius:0 10px 10px 0;font-size:16px;color:var(--muted)}
@@ -313,6 +315,8 @@ function stuff() {
     h('p', { class: 'tip' }, h('b', null, 'What I can take: '), 'things that sell for $' + BIZ.minValue + ' or more, fit in a moving box, and weigh under 30 lb. A pickup is ' + BIZ.minItems + ' items or more. Not sure about something? Add it anyway and I\'ll tell you.'),
     h('p', { class: 'err', id: 'stuffErr', role: 'alert' }))];
 }
+const LOW_MSG = 'Items must be at least $' + BIZ.minValue;
+const tooLow = v => String(v == null ? '' : v).trim() !== '' && Number(v) < BIZ.minValue;
 function itemCard(it, i) {
   const fileId = 'file-' + it.id;
   const input = h('input', { type: 'file', id: fileId, accept: 'image/*', multiple: true, class: 'vis', 'aria-label': 'Add photos of item ' + (i + 1), on: { change: e => addPhotos(it, e.target.files) } });
@@ -325,7 +329,8 @@ function itemCard(it, i) {
     h('label', { class: 'q', for: 't-' + it.id }, 'What is it?'),
     h('input', { type: 'text', id: 't-' + it.id, value: it.title, placeholder: 'For example: KitchenAid mixer, red', autocomplete: 'off', enterkeyhint: 'next', on: { input: e => { it.title = e.target.value; e.target.classList.remove('bad'); save(); } } }),
     h('label', { class: 'q', for: 'w-' + it.id }, 'What do you think it\'s worth? ', h('small', null, '(optional)')),
-    h('div', { class: 'money' }, h('span', { 'aria-hidden': 'true' }, '$'), h('input', { type: 'number', id: 'w-' + it.id, value: it.worth, inputmode: 'decimal', min: '0', step: '1', placeholder: 'Not sure', on: { input: e => { it.worth = e.target.value; save(); } } })),
+    h('div', { class: 'money' }, h('span', { 'aria-hidden': 'true' }, '$'), h('input', { type: 'number', id: 'w-' + it.id, value: it.worth, inputmode: 'decimal', min: '0', step: '1', placeholder: 'Not sure', class: tooLow(it.worth) ? 'bad' : '', 'aria-describedby': 'we-' + it.id, on: { input: e => { it.worth = e.target.value; save(); const low = tooLow(it.worth); e.target.classList.toggle('bad', low); $('#we-' + it.id).textContent = low ? LOW_MSG : ''; } } })),
+    h('p', { class: 'err', id: 'we-' + it.id, role: 'alert' }, tooLow(it.worth) ? LOW_MSG : ''),
     h('label', { class: 'q', for: 'n-' + it.id }, 'Anything I should know? ', h('small', null, '(optional)')),
     h('textarea', { id: 'n-' + it.id, rows: 2, value: it.note || '', placeholder: 'Small chip on the lid. Works great. Comes with the box.', on: { input: e => { it.note = e.target.value; save(); } } }));
 }
@@ -612,6 +617,8 @@ function check(step) {
   if (step === 'stuff') {
     const its = realItems(), err = $('#stuffErr');
     if (!its.length) { err.textContent = 'Add a photo of at least one thing, or say what it is.'; return false; }
+    const low = its.find(i => tooLow(i.worth));
+    if (low) { err.textContent = LOW_MSG + '. Raise the amount, leave it blank, or remove that item.'; const el = $('#w-' + low.id); if (el) { el.classList.add('bad'); el.focus(); } return false; }
     S.items = S.items.filter(i => (i.title || '').trim() || i.photos.length || (i.note || '').trim()); save();
     return true;
   }
