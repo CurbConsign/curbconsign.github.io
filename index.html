@@ -566,7 +566,8 @@ function sendScreen() {
   const stepB = n ? h('div', { class: 'sendstep ' + (S.sentPhotos ? 'done' : (S.sentText ? 'on' : '')) },
     h('h3', null, h('span', { class: 'n' }, S.sentPhotos ? '✓' : '2'), 'Send the photos'),
     canShareFiles()
-      ? [h('p', null, 'Tap the button, choose Messages, then pick our conversation (it\'s the one you just started).'),
+      ? [h('p', null, 'Tap the button. In the row of people at the top, tap the chat with ' + BIZ.phoneShow + ' (the one you just started).'),
+         h('p', null, 'Don\'t see it? Tap Messages, then paste my number in the To box. It\'s copied for you when you tap the button.'),
          h('button', { class: 'btn' + (S.sentText && !S.sentPhotos ? '' : ' ghost'), type: 'button', on: { click: sharePhotos } }, icon(PHOTOS), 'Send ' + n + (n === 1 ? ' photo' : ' photos')),
          h('button', { class: 'small-link', type: 'button', on: { click: () => { S.sentPhotos = true; save(); render(); } } }, 'I sent them another way')]
       : [h('p', null, 'This device can\'t send photos from here. Please text your ' + n + (n === 1 ? ' photo' : ' photos') + ' to ' + BIZ.phoneShow + ' from your phone.'),
@@ -598,6 +599,7 @@ async function sharePhotos() {
   if (!files.length) { toast('Your photos could not be found. Text them to ' + BIZ.phoneShow + '.'); return; }
   const data = { files, title: BIZ.name + ' photos' };
   if (navigator.canShare && !navigator.canShare(data)) { toast('Your phone won\'t share these here. Please text them to ' + BIZ.phoneShow + '.'); return; }
+  try { navigator.clipboard.writeText(BIZ.phoneShow).catch(() => {}); } catch (e) {}   // so they can paste it in the To box
   try { await navigator.share(data); S.sentPhotos = true; save(); render(); }
   catch (e) { if (e && e.name !== 'AbortError') toast('That didn\'t work. Please text the photos to ' + BIZ.phoneShow + '.'); }
 }
