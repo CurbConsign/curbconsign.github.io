@@ -554,7 +554,7 @@ function sendScreen() {
   const stepA = h('div', { class: 'sendstep ' + (S.sentText ? 'done' : 'on') },
     h('h3', null, h('span', { class: 'n' }, S.sentText ? '✓' : '1'), S.sentText ? 'Request sent' : 'Text me your request'),
     h('p', null, S.sentText ? 'If Messages didn\'t open, tap the button again.' : 'Your Messages app opens with everything filled in. Just tap send.'),
-    h('a', { class: 'btn' + (S.sentText ? ' ghost' : ''), href: smsLink(), on: { click: () => { S.sentText = true; save(); setTimeout(render, 800); } } }, icon(CHAT), S.sentText ? 'Open Messages again' : 'Text my request'),
+    h('a', { class: 'btn' + (S.sentText ? ' ghost' : ''), href: smsLink(), on: { click: () => { S.sentText = true; save(); setTimeout(render, 800); } } }, icon(CHAT), S.sentText ? 'Open Messages again' : 'Text your request'),
     h('button', { class: 'small-link', type: 'button', on: { click: copyMsg } }, 'Messages won\'t open? Copy the request instead'));
 
   const stepB = n ? h('div', { class: 'sendstep ' + (S.sentPhotos ? 'done' : (S.sentText ? 'on' : '')) },
