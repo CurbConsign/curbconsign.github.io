@@ -278,7 +278,7 @@ function render() {
   $('#stepLabel').textContent = S.step >= 1 && S.step <= 4 ? 'Step ' + S.step + ' of 4' : '';
   back.hidden = S.step === 0 || step === 'send';
   $('#bar').hidden = step === 'send';
-  next.textContent = { welcome: S.items.length ? 'Keep going' : 'Start', stuff: 'Next', where: 'Next', you: 'Next', terms: 'Review' }[step] || '';
+  next.textContent = { welcome: 'Start listing', stuff: 'Next', where: 'Next', you: 'Next', terms: 'Review' }[step] || '';
   app.replaceChildren(...{ welcome, stuff, where, you, terms, send: sendScreen }[step]());
   if (step === 'stuff') fillThumbs();
 }
