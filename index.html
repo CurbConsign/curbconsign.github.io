@@ -42,7 +42,7 @@ button,input,textarea{font:inherit;color:inherit}
 
 header{background:var(--curb);border-bottom:6px solid var(--ink);padding:calc(14px + env(safe-area-inset-top,0)) 0 14px}
 header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.mark{font:800 26px/0.95 var(--stencil);text-transform:uppercase;letter-spacing:.02em}
+.mark{font:800 26px/0.95 var(--stencil);text-transform:uppercase;letter-spacing:.02em;background:none;border:0;padding:0;margin:0;color:inherit;text-align:left;cursor:pointer}
 .steps{font:700 17px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
 
 main{padding:22px 0 140px}
@@ -156,7 +156,7 @@ input.bad:focus{box-shadow:0 0 0 3px rgba(163,35,26,.35)}
 </style>
 </head>
 <body>
-<header><div class="wrap"><div class="mark">Curbside<br>Consign</div><div class="steps" id="stepLabel"></div></div></header>
+<header><div class="wrap"><button class="mark" id="home" type="button" aria-label="CurbsideConsign, back to the start">Curbside<br>Consign</button><div class="steps" id="stepLabel"></div></div></header>
 <main><div class="wrap" id="app"></div></main>
 <div class="bar" id="bar"><div class="wrap"><button class="back" id="back" type="button">Back</button><button class="btn" id="next" type="button">Start</button></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -652,6 +652,7 @@ $('#next').addEventListener('click', () => {
   if (check(STEPS[S.step])) go(S.step + 1);
 });
 $('#back').addEventListener('click', () => go(S.step - 1));
+$('#home').addEventListener('click', () => { statusView = null; go(0); });
 
 if (STATUS_CODE) { statusView = { loading: true, bad: false, items: [] }; unpackStatus(STATUS_CODE).then(st => { statusView = st; render(); window.scrollTo(0, 0); }).catch(() => { statusView = { bad: true }; render(); }); }
 openDb().then(db => { idb = db; if (!statusView) render(); });
