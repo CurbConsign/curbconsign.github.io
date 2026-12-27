@@ -993,6 +993,10 @@ async function finishRequest(id) {
   const { error } = await sb.from('requests').update({ status: 'done' }).eq('id', id);
   if (error) toast('The request was saved, but could not be cleared from Today. Dismiss it by hand.', 'bad');
 }
+async function closeAsk(rq) {
+  S.requests = S.requests.filter(r => r.id !== rq.id); queueRender();
+  await sb.from('requests').delete().eq('id', rq.id);
+}
 function dismissRequest(rq) {
   confirmDo('Dismiss this request?', 'It comes off your list and its photos are deleted. Their status page will say the request was closed, so text them if they are waiting on you.', 'Dismiss', async () => {
     const paths = photoPaths(rq.body);
@@ -1624,6 +1628,14 @@ function buildTasks() {
   for (const rq of S.requests) {
     const b = rq.body || {}, r = parseRequest(String(b.text || '')), n = Array.isArray(b.photos) ? b.photos.length : 0;
     const when = new Date(rq.created_at), sent = isNaN(when) ? '' : when.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    if (b.kind === 'status') {            // someone typed their number on the customer page to get their status link
+      const ph = digits(b.phone), who = ph ? allPeople().find(c => digits(c.phone) === ph) : null;
+      const shown = ph.length === 10 ? '(' + ph.slice(0, 3) + ') ' + ph.slice(3, 6) + '-' + ph.slice(6) : String(b.phone || '').slice(0, 30);
+      now.push({ tone: 'info', verb: 'Status link', title: (who ? who.name : shown || 'Someone') + ' asked for their status link',
+        lines: [who ? 'Text it to the number on their record, ' + (who.phone || shown) + '. Do not send it anywhere else.' : 'No one in People has the number ' + shown + '. Nothing to send.', sent && 'Asked ' + sent].filter(Boolean),
+        acts: [who && btn('Write the text', async () => { await openStatusText(who); closeAsk(rq); }, 'primary'), btn('Dismiss', () => closeAsk(rq), 'quiet')].filter(Boolean) });
+      continue;
+    }
     now.push({ tone: 'bad', verb: 'New request', title: (r.name || String(b.name || '') || 'Someone') + ' wants a pickup',
       lines: [plural(r.items.length, 'item') + (n ? ', ' + plural(n, 'photo') : ''), r.pickupDate ? 'Asked for ' + fmt(r.pickupDate) + (r.pickupTime ? ', ' + r.pickupTime : '') : 'No pickup day chosen', sent && 'Sent ' + sent].filter(Boolean),
       acts: [btn('Review', () => openIncoming(rq), 'primary'), btn('Dismiss', () => dismissRequest(rq), 'quiet')] });

@@ -162,6 +162,8 @@ input.bad:focus{box-shadow:0 0 0 3px rgba(163,35,26,.35)}
 details .take{padding:0 0 12px;margin-top:0;background:none}
 .mine{background:var(--tint);border-radius:18px;padding:16px;margin:0 0 18px;font-size:17px}
 .mine p{margin:0 0 12px}
+.mine .btn.ghost{background:var(--card)}
+.mine{margin-top:16px}
 .done-card .mine{margin:18px 0 0}
 .st-group{font:700 21px/1.1 var(--display);margin-top:26px;display:flex;gap:8px;align-items:baseline}
 .st-group span{font:600 15px/1 var(--body);color:var(--muted);letter-spacing:0}
@@ -213,9 +215,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const REQ_CODE = (c => UUID_RE.test(c) ? c.toLowerCase() : '')(new URLSearchParams(location.hash.slice(1)).get('r') || '');
 /* the private code of the last request sent from this phone, kept apart from the form so Start over does not lose it */
 const MY_KEY = 'cc-my-request';
-let myReq = null;
-try { const m = JSON.parse(localStorage.getItem(MY_KEY) || 'null'); if (m && UUID_RE.test(m.id) && Date.now() - m.at < 240 * 864e5) myReq = m; } catch (e) {}
-function rememberReq(id) { myReq = { id, at: Date.now() }; try { localStorage.setItem(MY_KEY, JSON.stringify(myReq)); } catch (e) {} }
+let myReqs = [], myReq = null;      // newest last; myReq is the newest
+try { const m = JSON.parse(localStorage.getItem(MY_KEY) || 'null'); myReqs = (Array.isArray(m) ? m : [m]).filter(x => x && UUID_RE.test(x.id) && Date.now() - x.at < 400 * 864e5).slice(-5); myReq = myReqs[myReqs.length - 1] || null; } catch (e) {}
+function rememberReq(id) { myReqs = [...myReqs.filter(x => x.id !== id), { id, at: Date.now() }].slice(-5); myReq = myReqs[myReqs.length - 1]; try { localStorage.setItem(MY_KEY, JSON.stringify(myReqs)); } catch (e) {} }
+const openMine = () => openStatus(myReq.id, myReqs.slice(0, -1).reverse().map(x => x.id));
 const statusLink = id => location.origin + location.pathname + '#r=' + id;
 
 /* ---------- state, kept on this phone so nothing is lost if they leave ---------- */
@@ -329,9 +332,7 @@ function render() {
 
 function welcome() {
   return [h('section', { class: 'screen' },
-    myReq ? h('div', { class: 'mine' },
-      h('p', null, h('b', null, 'You sent a request on ' + new Date(myReq.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '.'), ' See if I\'ve accepted your items and where they stand.'),
-      h('button', { class: 'btn', type: 'button', on: { click: () => openStatus(myReq.id) } }, 'Check my status')) : null,
+    myReq ? checkCard() : null,
     h('h1', null, 'Sell your stuff without lifting a finger'),
     h('p', { class: 'lede' }, 'I pick it up from your porch and sell it on eBay. You get ' + BIZ.share + '% of the sale after eBay\'s fees and shipping come out.'),
     h('p', { class: 'lede', style: 'font-size:16px' }, 'Example: it sells for $50, eBay fees and shipping take $17, so $33 is left and you get $' + (33 * BIZ.share / 100).toFixed(2) + '.'),
@@ -341,6 +342,7 @@ function welcome() {
       li('3', 'Read the short agreement', 'Two choices and a tick box. No printing.'),
       li('4', 'I text you back', 'I\'ll let you know what I can take and confirm the day.')),
     S.items.length ? h('p', { class: 'tip' }, h('b', null, 'Welcome back. '), 'Your request is saved right where you left it.') : null,
+    myReq ? null : checkCard(),
     takeList(),
     h('details', { class: 'terms' }, h('summary', null, 'How you get paid'),
       h('ul', null,
@@ -348,7 +350,7 @@ function welcome() {
         h('li', null, 'I pay every two weeks, by Venmo or Zelle, once the buyer\'s return window has passed. The first payment is usually 5–6 weeks after pickup.'),
         h('li', null, 'If something hasn\'t sold after 90 days, I\'ll text you. You can take it back, or I\'ll donate it.'),
         h('li', null, 'The agreement is short. You read it and agree at the end of this form.'))),
-    myReq ? null : h('p', { class: 'lede', style: 'font-size:16px;margin-top:16px' }, 'Already selling with me? Text me at ' + BIZ.phoneShow + ' and I\'ll send a link that shows where your items stand.'))];
+    null)];
 }
 function takeList() {
   return h('div', { class: 'take' },
@@ -502,17 +504,56 @@ function terms() {
 }
 
 /* ---------- status. A link with r= is looked up live with its private code; an older link with s= carries a snapshot inside itself ---------- */
-async function openStatus(id) {
+async function openStatus(id, older) {
   statusView = { loading: true, live: true, id }; render(); window.scrollTo(0, 0);
   try {
     const sb = await loadClient();
-    const { data, error } = await sb.rpc('request_status', { rid: id });
-    if (error) throw error;
-    if (!data) statusView = { bad: true, live: true, id, missing: true };
-    else if (data.k === 'live') statusView = { ...shapeStatus(data.data), live: true, id };
-    else statusView = { pre: data.k === 'seen' ? 'seen' : 'sent', at: String(data.at || '').slice(0, 10), live: true, id };
-  } catch (e) { statusView = { bad: true, live: true, id }; }
+    const get = async rid => { const { data, error } = await sb.rpc('request_status', { rid }); if (error) throw error; return data; };
+    const data = await get(id);
+    if (data && data.k === 'live') statusView = { ...shapeStatus(data.data), live: true, id };
+    else {
+      /* the newest request has no list yet: show the list from an earlier request on this phone, if there is one */
+      let prev = null;
+      for (const rid of (older || []).slice(0, 4)) { const d = await get(rid).catch(() => null); if (d && d.k === 'live' && !d.data.gone && !d.data.none) { prev = d; break; } }
+      const pre = data ? (data.k === 'seen' ? 'seen' : 'sent') : '', at = data ? String(data.at || '').slice(0, 10) : '';
+      if (prev) statusView = { ...shapeStatus(prev.data), live: true, id, older, newer: pre === 'sent' ? at || 'x' : '' };
+      else if (!data) statusView = { bad: true, live: true, id, missing: true };
+      else statusView = { pre, at, live: true, id };
+    }
+  } catch (e) { statusView = { bad: true, live: true, id, older }; }
   render(); window.scrollTo(0, 0);
+}
+/* someone on a new phone, or whose items came in before this page remembered them: they ask, and the link is texted to the number on file */
+let ask = { open: false, busy: false, done: '', err: '' };
+async function askLink() {
+  const el = $('#askPhone'), d = String(el ? el.value : '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  if (d.length !== 10) { ask.err = 'Enter your 10-digit cell number.'; render(); const e2 = $('#askPhone'); if (e2) e2.focus(); return; }
+  let last = 0; try { last = Number(localStorage.getItem('cc-ask-at')) || 0; } catch (e) {}
+  if (Date.now() - last < 30 * 60e3) { ask.done = fmtPhone(d); ask.err = ''; render(); return; }
+  ask.busy = true; ask.err = ''; render();
+  try {
+    const sb = await loadClient();
+    const ins = await sb.from('requests').insert({ id: uuid(), body: { v: 1, kind: 'status', phone: fmtPhone(d), sentAt: new Date().toISOString() } });
+    if (ins.error) throw ins.error;
+    try { localStorage.setItem('cc-ask-at', String(Date.now())); } catch (e) {}
+    ask = { open: true, busy: false, done: fmtPhone(d), err: '' };
+  } catch (e) { ask.busy = false; ask.err = 'That didn\'t go through. Check your connection, or text me at ' + BIZ.phoneShow + '.'; }
+  render();
+}
+function checkCard() {
+  if (myReq) return h('div', { class: 'mine' },
+    h('p', null, h('b', null, 'Already sent me stuff? '), 'See what I\'ve accepted and where each item stands.'),
+    h('button', { class: 'btn', type: 'button', on: { click: openMine } }, 'Check my items'));
+  if (ask.done) return h('div', { class: 'mine' }, h('p', { style: 'margin:0' }, h('b', null, 'Got it. '), 'If ' + ask.done + ' is a number I have items for, I\'ll text your private link to it, usually within a day.'));
+  if (!ask.open) return h('div', { class: 'mine' },
+    h('p', null, h('b', null, 'Already selling with me? '), 'See where your items stand.'),
+    h('button', { class: 'btn ghost', type: 'button', on: { click: () => { ask.open = true; render(); const el = $('#askPhone'); if (el) el.focus(); } } }, 'Check my items'));
+  return h('div', { class: 'mine' },
+    h('p', null, h('b', null, 'Check my items. '), 'Enter the cell number you gave me. I\'ll text your private status link to that number, so only you can see your items.'),
+    h('label', { for: 'askPhone', style: 'margin-top:0' }, 'Your cell number'),
+    h('input', { id: 'askPhone', type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '(919) 555-0123', on: { input: e => e.stopPropagation(), keydown: e => { if (e.key === 'Enter') askLink(); } } }),
+    h('p', { class: 'err', role: 'alert', style: 'margin:8px 0 0' }, ask.err),
+    h('button', { class: 'btn', type: 'button', style: 'margin-top:12px', disabled: ask.busy ? true : null, on: { click: askLink } }, ask.busy ? 'Sending' : 'Text me my link'));
 }
 async function unpackStatus(code) {
   if (code.length < 8 || code.length > 20000) throw new Error('size');
@@ -540,7 +581,7 @@ const cash = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigit
 const GROUPS = [['r', 'Ready to pay'], ['s', 'Sold'], ['l', 'For sale on eBay'], ['h', 'Getting listed'], ['p', 'Accepted, waiting for pickup'], ['q', 'Still checking'], ['b', 'Came back'], ['d', 'Paid'], ['z', 'Closed']];
 function statusScreen(st) {
   if (st.loading) return [h('section', { class: 'screen' }, h('h1', null, 'Opening your items'))];
-  const again = () => h('div', { class: 'send' }, h('button', { class: 'btn ghost', type: 'button', on: { click: () => openStatus(st.id) } }, 'Check again'));
+  const again = () => h('div', { class: 'send' }, h('button', { class: 'btn ghost', type: 'button', on: { click: () => openStatus(st.id, st.older) } }, 'Check again'));
   if (st.bad && st.live) return [h('section', { class: 'screen' },
     h('h1', null, st.missing ? 'I couldn\'t find that request' : 'That didn\'t load'),
     h('p', { class: 'lede' }, st.missing ? 'The link may be cut off, or the request is too old. Text me at ' + BIZ.phoneShow + ' and I\'ll send a fresh link.' : 'Check your connection and try again.'),
@@ -609,6 +650,7 @@ function statusScreen(st) {
   return [h('section', { class: 'screen' },
     h('h1', null, (st.name ? 'Hi ' + st.name + '. ' : '') + 'Here\'s your stuff.'),
     h('p', { class: 'lede' }, st.live ? 'This page stays up to date' + (st.asOf ? ' (last updated ' + niceDay(st.asOf) + ')' : '') + '. Come back any time to check.' : (st.asOf ? 'As of ' + niceDay(st.asOf) + '. ' : '') + 'This shows how things stood when I texted you the link. Text me at ' + BIZ.phoneShow + ' for a fresh one.'),
+    st.newer ? h('p', { class: 'tip' }, h('b', null, 'Your newest request' + (st.newer !== 'x' ? ', sent ' + niceDay(st.newer) + ',' : '') + ' is received. '), 'I haven\'t gone through it yet. Below is everything from before.') : null,
     h('div', { class: 'summary' }, h('dl', null,
       h('dt', null, 'Items'), h('dd', null, total + (total === 1 ? ' item' : ' items') + (sold ? ', ' + sold + ' sold' : '') + (withMe ? ', ' + withMe + ' with me now' : '')),
       h('dt', null, 'Paid so far'), h('dd', null, h('b', null, cash(paid))),
@@ -673,7 +715,7 @@ function sendScreen() {
     h('p', { class: 'lede' }, (S.sent ? 'Need to change something? ' : 'Didn\'t mean to send it yet? ') + 'Just text me at ' + BIZ.phoneShow + '.'),
     S.sent && myReq ? h('div', { class: 'mine', style: 'text-align:left' },
       h('p', null, h('b', null, 'See if I\'ve accepted your items. '), 'Your status page shows what I\'m taking and where each thing stands. Just come back to this page on this phone.'),
-      h('button', { class: 'btn', type: 'button', on: { click: () => openStatus(myReq.id) } }, 'Check my status'),
+      h('button', { class: 'btn', type: 'button', on: { click: openMine } }, 'Check my status'),
       h('button', { class: 'small-link', type: 'button', style: 'margin-top:12px', on: { click: async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(statusLink(myReq.id)); b.textContent = 'Link copied. Paste it somewhere safe.'; } catch (x) { window.prompt('Copy your private status link:', statusLink(myReq.id)); } } } }, 'Copy my private status link (for another phone)')) : null,
     h('div', { class: 'send' }, h('button', { class: 'btn ghost', type: 'button', on: { click: startOver } }, 'Start a new request'),
       S.sent ? null : h('button', { class: 'another', type: 'button', style: 'margin-top:0', on: { click: () => { S.sentText = false; S.sentPhotos = false; save(); render(); window.scrollTo(0, 0); } } }, 'Back')),
