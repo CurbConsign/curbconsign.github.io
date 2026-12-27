@@ -189,6 +189,9 @@ const BIZ = {
   const a = Number(p.get('ahead')); if (a >= 3 && a <= 60) BIZ.ahead = a;
   if (p.get('x')) BIZ.busy = p.get('x').split('.').filter(s => /^\d{8}$/.test(s));
 })();
+/* where requests are sent. The publishable key is meant to be public: it can add a request and nothing else. */
+const SB_URL = 'https://dlogajcdefkzfeqamzre.supabase.co';
+const SB_KEY = 'sb_publishable_iuPgpKvbMqijamtwLDCbKw_HLBACAjx';
 const STATUS_CODE = new URLSearchParams(location.hash.slice(1)).get('s') || '';
 
 /* ---------- state, kept on this phone so nothing is lost if they leave ---------- */
@@ -205,7 +208,7 @@ try {
     if (!s.ver && s.step === 4 && s.sentText) s.step = 5;
     // back after a long break: a sent request is finished, so start clean; an unsent one opens on the first screen with everything kept
     if (s.at && Date.now() - s.at > AWAY_MS) {
-      if (s.sentText) { oldPhotos = s.items.flatMap(i => i.photos || []); Object.assign(s, { step: 0, items: [], date: '', slot: -1, agree: false, opened: false, sentText: false, sentPhotos: false }); }
+      if (s.sentText || s.sent) { oldPhotos = s.items.flatMap(i => i.photos || []); Object.assign(s, { step: 0, items: [], date: '', slot: -1, agree: false, opened: false, sentText: false, sentPhotos: false, sent: false, byText: false, photoFails: 0 }); }
       else s.step = 0;
     }
     s.ver = 2; S = Object.assign(S, s);
@@ -571,14 +574,15 @@ function sendScreen() {
   filesReady = allFiles();
   const thumbs = h('div', { class: 'thumbs' });
   filesReady.then(fs => fs.slice(0, 12).forEach(f => thumbs.append(h('img', { src: URL.createObjectURL(f), alt: '' }))));
-  const allDone = S.sentText && (S.sentPhotos || !n);
+  const allDone = S.sent || (S.sentText && (S.sentPhotos || !n));
   if (allDone) return [h('section', { class: 'screen done-card' },
     h('div', { class: 'big', 'aria-hidden': 'true' }, '✓'),
     h('h1', null, 'Thanks, ' + (S.name.trim().split(/\s+/)[0] || 'friend') + '!'),
     h('p', { class: 'lede' }, 'I\'ll text you back within a day about what I can take and to confirm ' + (S.date ? day.replace(/, \d{4}$/, '') : 'a pickup day') + '.'),
-    h('p', { class: 'lede' }, 'Didn\'t mean to send it yet? Just text me at ' + BIZ.phoneShow + '.'),
+    S.sent && S.photoFails ? h('p', { class: 'lede' }, h('b', null, S.photoFails + (S.photoFails === 1 ? ' photo' : ' photos') + ' didn\'t upload.'), ' Please text ' + (S.photoFails === 1 ? 'it' : 'them') + ' to ' + BIZ.phoneShow + '.') : null,
+    h('p', { class: 'lede' }, (S.sent ? 'Need to change something? ' : 'Didn\'t mean to send it yet? ') + 'Just text me at ' + BIZ.phoneShow + '.'),
     h('div', { class: 'send' }, h('button', { class: 'btn ghost', type: 'button', on: { click: startOver } }, 'Start a new request'),
-      h('button', { class: 'another', type: 'button', style: 'margin-top:0', on: { click: () => { S.sentText = false; S.sentPhotos = false; save(); render(); window.scrollTo(0, 0); } } }, 'Back')),
+      S.sent ? null : h('button', { class: 'another', type: 'button', style: 'margin-top:0', on: { click: () => { S.sentText = false; S.sentPhotos = false; save(); render(); window.scrollTo(0, 0); } } }, 'Back')),
     foot())];
 
   const copyLink = h('button', { class: 'small-link', type: 'button', on: { click: copyMsg } }, 'Messages won\'t open? Copy the request instead');
@@ -621,14 +625,81 @@ function sendScreen() {
         h('dt', null, 'Agreement'), h('dd', null, 'Agreed. Pay me by ' + (S.pay === 'other' ? '' : payName(S.pay)) + (S.payHandle.trim() ? (S.pay === 'other' ? S.payHandle.trim() : ' (' + S.payHandle.trim() + ')') : '') + '.')),
       thumbs,
       h('button', { class: 'edit', type: 'button', on: { click: () => go(1) } }, 'Change something')),
-    h('div', { class: 'send' }, stepA, stepB),
+    h('div', { class: 'send' }, S.byText
+      ? [stepA, stepB, h('button', { class: 'small-link', type: 'button', on: { click: () => { S.byText = false; save(); render(); } } }, 'Send it straight from here instead')]
+      : h('div', { class: 'sendstep on' },
+          h('h3', null, 'Send your request'),
+          h('p', null, n ? 'Your request and ' + n + (n === 1 ? ' photo go' : ' photos go') + ' straight to me. On a slow connection it can take a minute.' : 'Your request goes straight to me.'),
+          h('button', { class: 'btn', id: 'sendnow', type: 'button', disabled: sending, on: { click: sendNow } }, sending ? 'Sending' : 'Send my request'),
+          h('p', { class: 'lede', id: 'sendProg', role: 'status', style: 'font-size:16px;margin-top:10px' }, ''),
+          h('p', { class: 'err', id: 'sendErr', role: 'alert' }, sendErr),
+          h('button', { class: 'small-link', type: 'button', on: { click: () => { S.byText = true; save(); render(); } } }, 'Rather text it? Send it by text instead'))),
     h('button', { class: 'another', type: 'button', on: { click: () => go(S.step - 1) } }, 'Back'),
     foot())];
 }
+/* ---------- sending straight to CurbsideConsign ---------- */
+let sending = false, sendErr = '', clientP = null;
+function loadClient() {
+  return clientP || (clientP = new Promise((res, rej) => {
+    const el = document.createElement('script'); el.src = 'app/supabase.js';
+    el.onload = () => { try { res(window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } })); } catch (e) { clientP = null; rej(e); } };
+    el.onerror = () => { clientP = null; rej(new Error('load')); };
+    document.head.append(el);
+  }));
+}
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+/* phone photos are several MB each; shrink to a JPEG about 1600px on the long side before sending */
+async function shrink(blob) {
+  let src;
+  try { src = await createImageBitmap(blob); }
+  catch (e) { src = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(blob); }); }
+  const w = src.width, ht = src.height; if (!w || !ht) throw new Error('empty');
+  const k = Math.min(1, 1600 / Math.max(w, ht));
+  const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(ht * k));
+  cv.getContext('2d').drawImage(src, 0, 0, cv.width, cv.height);
+  const out = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.82));
+  cv.width = cv.height = 0; if (src.close) src.close();
+  if (!out) throw new Error('encode');
+  return out;
+}
+async function sendNow() {
+  if (sending) return;
+  sending = true; sendErr = ''; render();
+  const say = t => { const el = $('#sendProg'); if (el) el.textContent = t; };
+  try {
+    say('Getting ready');
+    const sb = await loadClient();
+    const id = uuid(), its = realItems(), total = photoCount(), paths = []; let done = 0, fails = 0;
+    for (let i = 0; i < its.length; i++) for (let j = 0; j < its[i].photos.length; j++) {
+      done++; say('Sending photo ' + done + ' of ' + total);
+      try {
+        const pid = its[i].photos[j]; let f = blobs.get(pid); if (!f) f = await getPhoto(pid);
+        if (!f) throw new Error('missing');
+        const jpg = await shrink(f), path = id + '/' + (i + 1) + '-' + (j + 1) + '.jpg';
+        const up = await sb.storage.from('request-photos').upload(path, jpg, { contentType: 'image/jpeg', upsert: false });
+        if (up.error) throw up.error;
+        paths.push(path);
+      } catch (e) { fails++; }
+    }
+    say('Sending your request');
+    const body = { v: 1, text: message(), name: S.name.trim(), phone: fmtPhone(S.phone), photos: paths, photoFails: fails, sentAt: new Date().toISOString() };
+    const ins = await sb.from('requests').insert({ id, body });
+    if (ins.error) throw ins.error;
+    S.sent = true; S.photoFails = fails; S.byText = false; save();
+    sending = false; render(); window.scrollTo(0, 0);
+  } catch (e) {
+    sending = false;
+    sendErr = /row-level security|42501/i.test((e && (e.message || '')) + (e && e.code || ''))
+      ? 'I can\'t take any more requests through this page today. Please send it by text instead.'
+      : 'That didn\'t go through. Check your connection and try again, or send it by text.';
+    render();
+  }
+}
+
 function foot() {
   return h('div', { class: 'foot' },
     h('p', null, 'Questions? Text me at ', h('a', { href: 'sms:+1' + BIZ.phone }, BIZ.phoneShow), '.'),
-    h('p', null, 'Nothing you type here is stored online. It stays on your phone until you send it to me.'));
+    h('p', null, 'What you enter stays on your phone until you send it. Then it goes only to ' + BIZ.name + '.'));
 }
 async function sharePhotos() {
   const files = await filesReady;
@@ -699,7 +770,7 @@ $('#next').addEventListener('click', () => {
 });
 $('#back').addEventListener('click', () => go(S.step - 1));
 /* anything changed after the request was opened or sent has to be sent again */
-function unsend() { if (S.opened || S.sentText || S.sentPhotos) { S.opened = false; S.sentText = false; S.sentPhotos = false; save(); } }
+function unsend() { if (S.opened || S.sentText || S.sentPhotos || S.sent) { S.opened = false; S.sentText = false; S.sentPhotos = false; S.sent = false; save(); } }
 $('#app').addEventListener('input', () => { unsend(); const el = $('#minNote'); if (el) el.textContent = minNote(); });
 $('#app').addEventListener('click', e => { if (e.target.closest('.day')) staleDay = false; if (e.target.closest('.day,.slot,.remove,.pic button')) unsend(); }, true);
 $('#reset').addEventListener('click', resetAll);
