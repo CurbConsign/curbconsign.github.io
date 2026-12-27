@@ -83,6 +83,8 @@ textarea{min-height:96px;resize:vertical}
 input.bad:focus{box-shadow:0 0 0 3px rgba(163,35,26,.35)}
 .money input.bad{color:var(--bad)}
 
+.topright{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.reset{background:none;border:0;padding:4px 0;font:600 15px/1 var(--body);color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .need{margin-top:14px;font-weight:600;font-size:16px}
 .another{width:100%;margin-top:16px;min-height:60px;border:2.5px solid var(--ink);background:var(--card);border-radius:14px;font-weight:600;font-size:19px;cursor:pointer}
 .tip{margin-top:16px;padding:12px 14px;border-left:6px solid var(--curb);background:var(--card);border-radius:0 10px 10px 0;font-size:16px;color:var(--muted)}
@@ -157,7 +159,7 @@ input.bad:focus{box-shadow:0 0 0 3px rgba(163,35,26,.35)}
 </style>
 </head>
 <body>
-<header><div class="wrap"><button class="mark" id="home" type="button" aria-label="CurbsideConsign, back to the start">Curbside<br>Consign</button><div class="steps" id="stepLabel"></div></div></header>
+<header><div class="wrap"><button class="mark" id="home" type="button" aria-label="CurbsideConsign, back to the start">Curbside<br>Consign</button><div class="topright"><div class="steps" id="stepLabel"></div><button class="reset" id="reset" type="button" hidden>Start over</button></div></div></header>
 <main><div class="wrap" id="app"></div></main>
 <div class="bar" id="bar"><div class="wrap"><button class="back" id="back" type="button">Back</button><button class="btn" id="next" type="button">Start</button></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -283,6 +285,7 @@ function render() {
   if (!statusView && S.step >= 3 && S.date && !S.sentText && !openDays().some(d => d.id === S.date)) { S.date = ''; S.slot = -1; S.step = 2; staleDay = true; save(); }
   const step = STEPS[S.step], app = $('#app');
   const back = $('#back'), next = $('#next');
+  $('#reset').hidden = !!statusView || !(S.items.length || S.address || S.name || S.phone);
   if (statusView) {
     $('#stepLabel').textContent = 'Your items';
     back.hidden = true; $('#bar').hidden = false; next.textContent = 'Sell more stuff';
@@ -647,6 +650,14 @@ async function startOver() {
   save(); go(0);
 }
 
+/* wipe everything, contact details included, and go back to the first screen */
+async function resetAll() {
+  if (!window.confirm('Start over? This clears everything you entered.')) return;
+  for (const it of S.items) for (const pid of it.photos) await delPhoto(pid);
+  S = { ver: 2, step: 0, items: [], address: '', porch: '', date: '', slot: -1, name: '', phone: '', auction: '', pay: '', payHandle: '', agree: false, opened: false, sentText: false, sentPhotos: false };
+  save(); go(0);
+}
+
 /* ---------- checks before moving on ---------- */
 function check(step) {
   if (step === 'stuff') {
@@ -691,6 +702,7 @@ $('#back').addEventListener('click', () => go(S.step - 1));
 function unsend() { if (S.opened || S.sentText || S.sentPhotos) { S.opened = false; S.sentText = false; S.sentPhotos = false; save(); } }
 $('#app').addEventListener('input', () => { unsend(); const el = $('#minNote'); if (el) el.textContent = minNote(); });
 $('#app').addEventListener('click', e => { if (e.target.closest('.day')) staleDay = false; if (e.target.closest('.day,.slot,.remove,.pic button')) unsend(); }, true);
+$('#reset').addEventListener('click', resetAll);
 $('#home').addEventListener('click', () => { statusView = null; go(0); });
 
 if (STATUS_CODE) { statusView = { loading: true, bad: false, items: [] }; unpackStatus(STATUS_CODE).then(st => { statusView = st; render(); window.scrollTo(0, 0); }).catch(() => { statusView = { bad: true }; render(); }); }
