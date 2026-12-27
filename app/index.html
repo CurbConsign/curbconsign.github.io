@@ -452,14 +452,17 @@ function write(coll, id, data) {
   const body = clean(data); delete body.id;
   S[coll] = new Map(S[coll]).set(id, body); queueRender();
   if (S.mode !== 'cloud') return Promise.resolve();
+  touchStatus(coll === 'consigners' ? id : body.consignerId);
   const path = coll + '/' + id;
   const p = track((chains.get(path) || Promise.resolve()).catch(() => {}).then(() => put(coll, id, body)));
   chains.set(path, p);
   return p.catch(e => { toast(saveErr(e), 'bad'); reloadSoon(); throw e; });
 }
 function remove(coll, id) {
+  const was = S[coll].get(id);
   const m = new Map(S[coll]); m.delete(id); S[coll] = m; queueRender();
   if (S.mode !== 'cloud') return Promise.resolve();
+  if (coll !== 'consigners' && was) touchStatus(was.consignerId);
   const path = coll + '/' + id;
   const p = track((chains.get(path) || Promise.resolve()).catch(() => {}).then(() => del(coll, id)));
   chains.set(path, p);
@@ -991,8 +994,9 @@ async function finishRequest(id) {
   if (error) toast('The request was saved, but could not be cleared from Today. Dismiss it by hand.', 'bad');
 }
 function dismissRequest(rq) {
-  confirmDo('Dismiss this request?', 'It comes off your list and its photos are deleted. The customer is not told, so text them if they are waiting on you.', 'Dismiss', async () => {
+  confirmDo('Dismiss this request?', 'It comes off your list and its photos are deleted. Their status page will say the request was closed, so text them if they are waiting on you.', 'Dismiss', async () => {
     const paths = photoPaths(rq.body);
+    await publishPage(rq.id, { v: 2, n: first(String((rq.body || {}).name || '')), d: today(), i: [], x: [], gone: 1 });
     if (paths.length) await sb.storage.from('request-photos').remove(paths);
     const { error } = await sb.from('requests').delete().eq('id', rq.id);
     if (error) { toast('Could not dismiss it. Check your connection and try again.', 'bad'); return; }
@@ -1100,7 +1104,7 @@ function aiPrompt(rows, nPhotos) {
     'The attached images are ' + plural(nPhotos, 'photo') + ' a customer sent of things they want to consign. Every photo has its number in a black box in its top-left corner; an image may be a grid of several numbered photos.\n\n' +
     'His rules for accepting an item:\n' +
     '- It should sell on eBay, used, for at least $' + cfg('minValue') + '.\n' +
-    '- It must fit in a 24 x 18 x 18 inch box and weigh under 30 lb, because everything is shipped.\n' +
+    '- It must fit in an 18 x 14 x 12 inch box and weigh under 20 lb, because everything is shipped.\n' +
     '- Nothing eBay prohibits or restricts and nothing unsafe to sell or ship: weapons and knives, alcohol, tobacco, vapes, medicine, opened cosmetics, recalled products (such as drop-side cribs or expired car seats), counterfeit or replica brand goods, hazardous materials, adult items.\n' +
     '- Pass on things that are visibly broken, heavily worn, dirty or incomplete unless they clearly still sell.\n\n' +
     (rows.length
@@ -1330,15 +1334,19 @@ function openRequestReview(r) {
       if (keep.some(x => !(x.title || '').trim())) return 'Give every item you are keeping a name.';
       if (keep.length && !v.name) return 'Enter their name.';
       let cid = null;
+      const nmOf = x => String(x.title || (x.src && x.src.title) || 'Item').trim().slice(0, 70);
+      const passNow = rows.filter(x => x.pick === 'pass').map(x => ({ t: nmOf(x), d: today() }));
+      const live = c0 => clean({ statusIds: r.requestId ? [...statusIds(c0).filter(x => x !== r.requestId), r.requestId].slice(-6) : (c0.statusIds || null),
+        passed: passNow.length ? [...(Array.isArray(c0.passed) ? c0.passed : []), ...passNow].slice(-20) : (c0.passed || null) });
       const agr = clean({ agreementDate: r.agreed ? today() : null, agreementVia: r.agreed ? 'pickup page' : null, auctionPref: r.auctionPref, payMethod: r.payMethod, payHandle: r.payHandle });
       if (keep.length) {
         cid = match && match.id;
         if (cid) {
           const cur = S.consigners.get(cid) || {};
-          await write('consigners', cid, { ...cur, address: cur.address || v.address, porch: v.porch || cur.porch, phone: cur.phone || v.phone, ...agr, ...(cur.agreementDate ? { agreementDate: cur.agreementDate, agreementVia: cur.agreementVia } : {}) });
+          await write('consigners', cid, { ...cur, address: cur.address || v.address, porch: v.porch || cur.porch, phone: cur.phone || v.phone, ...agr, ...(cur.agreementDate ? { agreementDate: cur.agreementDate, agreementVia: cur.agreementVia } : {}), ...live(cur) });
         } else {
           cid = newId();
-          await write('consigners', cid, clean({ name: v.name, phone: v.phone, address: v.address, porch: v.porch, payMethod: 'cash', auctionPref: 'ask', createdAt: today(), source: 'pickup page', ...agr }));
+          await write('consigners', cid, clean({ name: v.name, phone: v.phone, address: v.address, porch: v.porch, payMethod: 'cash', auctionPref: 'ask', createdAt: today(), source: 'pickup page', ...agr, ...live({}) }));
         }
         for (const x of keep) {
           const s = x.src, a = x.ai;
@@ -1350,8 +1358,9 @@ function openRequestReview(r) {
         }
       }
       st.alive = false;
+      if (r.requestId && !keep.length) await publishPage(r.requestId, { v: 2, n: first(v.name), d: today(), i: [], x: passNow.map(x => [x.t, x.d]), none: 1 });
       if (r.requestId) finishRequest(r.requestId);
-      const text = replyText(v, rows), to = (v.name || 'them') + (v.phone ? ', ' + v.phone : '');
+      const text = replyText(v, rows) + (r.requestId && !pubOff && pickupLink() ? '\n\nSee where everything stands any time:\n' + pickupLink() + '&r=' + r.requestId : ''), to = (v.name || 'them') + (v.phone ? ', ' + v.phone : '');
       toast(keep.length ? plural(keep.length, 'item') + ' saved for pickup. Send ' + first(v.name) + ' the reply.' : 'Nothing saved. Send the reply so they know.');
       setTimeout(() => openMessage('Reply to ' + (v.name ? first(v.name) : 'them'), 'To ' + to, text, cid ? { label: 'Open their record', run: async () => { setTimeout(() => openSheet('person', cid), 0); } } : null), 0);
     } });
@@ -1365,7 +1374,7 @@ function statusData(c) {
     if (it.status === 'damaged') return [...head, 'x', m.theirs / 100, it.payoutId ? 1 : 0, it.paidDate || '', it.damageWho === 'carrier' ? 1 : 0];
     const eb = /ebay\.com\/itm\/(?:[^/?#]+\/)?(\d{6,15})/i.exec(it.listingUrl || '');
     switch (st) {
-      case 'pending': return [...head, 'p', it.pickupDate || '', it.pickupTime || ''];
+      case 'pending': return [...head, 'p', it.pickupDate || '', it.pickupTime || '', it.checkFirst ? 1 : 0];
       case 'tolist': return [...head, 'h', it.pickupDate || ''];
       case 'listed': return [...head, 'l', it.pickupDate || '', it.listPrice != null ? d2(it.listPrice) : null, it.format === 'auction' ? 1 : 0, eb ? eb[1] : ''];
       case 'window': { const cd = clearDate(it); return [...head, 's', m.gross / 100, m.complete ? m.theirs / 100 : null, cd, paydayOnOrAfter(cd) || '', m.pct]; }
@@ -1391,12 +1400,50 @@ async function packStatus(obj) {
   let s = ''; for (const b of bytes) s += String.fromCharCode(b);
   return kind + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+/* ---------- live status pages: each customer has a private code; their page looks the status up with it ---------- */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const newUuid = () => (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+const statusIds = c => (c && Array.isArray(c.statusIds) ? c.statusIds : []).filter(x => UUID_RE.test(x)).slice(-6);
+const dirty = new Set(); let pubTimer = 0, pubOff = false;   // pubOff: the stage 3 setup has not been run, so stop trying
+function touchStatus(cid) {
+  if (S.mode !== 'cloud' || pubOff || !cid) return;
+  if (!statusIds(S.consigners.get(cid)).length) return;
+  dirty.add(cid); clearTimeout(pubTimer); pubTimer = setTimeout(publishDirty, 1500);
+}
+async function publishDirty() { const ids = [...dirty]; dirty.clear(); for (const cid of ids) { try { await publishStatus(cid); } catch (e) {} } }
+async function publishPage(id, data) {
+  if (pubOff || !sb || S.mode !== 'cloud' || !UUID_RE.test(id)) return false;
+  const { error } = await sb.from('status_pages').upsert([{ id, data }], { onConflict: 'id' });
+  if (error) { if (error.code === '42P01' || error.code === 'PGRST205' || /status_pages/.test(error.message || '')) pubOff = true; return false; }
+  return true;
+}
+async function publishStatus(cid) {
+  const c = S.consigners.get(cid), ids = statusIds(c); if (!c || !ids.length) return false;
+  const data = { ...statusData({ id: cid, ...c }), v: 2, x: (Array.isArray(c.passed) ? c.passed : []).slice(-20).map(x => [String(x.t || 'Item').slice(0, 70), x.d || '']) };
+  let ok = true; for (const id of ids) ok = await publishPage(id, data) && ok;
+  return ok;
+}
+/* once a day, refresh every page so its "as of" date and next payday stay right */
+function publishAllDaily() {
+  try { if (localStorage.getItem('ct-pubday') === today()) return; localStorage.setItem('ct-pubday', today()); } catch (e) {}
+  for (const [cid, c] of S.consigners) if (statusIds(c).length) dirty.add(cid);
+  if (dirty.size) publishDirty();
+}
 async function openStatusText(c) {
   const base = pickupLink(); if (!base) { toast('Add the customer page address in Setup first.', 'bad'); return; }
+  const to = 'To ' + c.name + (c.phone ? ', ' + c.phone : '');
+  if (S.mode === 'cloud' && !pubOff) {
+    let ids = statusIds(c);
+    if (!ids.length) { ids = [newUuid()]; try { await write('consigners', c.id, { ...(S.consigners.get(c.id) || {}), statusIds: ids }); } catch (e) { return; } }
+    if (await publishStatus(c.id)) {
+      openMessage('Status link for ' + c.name, to, 'Hi ' + first(c.name) + ', it\'s ' + cfg('biz') + '. Here\'s your private status page. It always shows where your items stand, so save this link:\n' + base + '&r=' + ids[ids.length - 1] + '\n\nPlease keep it to yourself.');
+      return;
+    }
+  }
   const data = statusData(c);
   if (!data.i.length) { toast(c.name + ' has no items yet.'); return; }
   const link = base + '&s=' + await packStatus(data);
-  openMessage('Status link for ' + c.name, 'To ' + c.name + (c.phone ? ', ' + c.phone : ''),
+  openMessage('Status link for ' + c.name, to,
     'Hi ' + first(c.name) + ', it\'s ' + cfg('biz') + '. Here\'s where your ' + (data.i.length === 1 ? 'item stands' : plural(data.i.length, 'item') + ' stand') + ' as of today:\n' + link + '\n\nText me any time for an updated link.');
 }
 
@@ -1962,7 +2009,7 @@ async function start() {
     }
     await refresh();
     clearTimeout(slow); S.mode = 'cloud'; render();
-    loadRequests().catch(() => {}); tidyRequests();
+    loadRequests().catch(() => {}); tidyRequests(); publishAllDaily();
   } catch (e) {
     clearTimeout(slow);
     if (e && (e.status === 401 || e.status === 403)) { login.err = 'Please sign in again.'; S.mode = 'signin'; render(); return; }

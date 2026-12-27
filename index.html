@@ -151,6 +151,18 @@ input.bad:focus{box-shadow:0 0 0 3px rgba(163,35,26,.35)}
 .st-item .tag{font:600 13px/1 ui-monospace,Menlo,Consolas,monospace;color:var(--muted);white-space:nowrap}
 .st-item p{margin-top:6px;color:var(--muted);font-size:16px}
 .st-item a{color:var(--ink);font-weight:600}
+.take{background:var(--card);border-radius:18px;padding:6px 18px 16px;margin-top:16px;font-size:17px}
+.take h2{font:700 21px/1.15 var(--display);margin:16px 0 6px}
+.take p{margin:8px 0 0}
+.take ul{margin:8px 0 0;padding-left:22px}
+.take li{margin-top:4px}
+.take ul.no{list-style:none;padding-left:0}
+.take ul.no li{padding-left:22px;position:relative}
+.take ul.no li::before{content:"✕";position:absolute;left:0;color:var(--bad);font-weight:700}
+details .take{padding:0 0 12px;margin-top:0;background:none}
+.mine{background:var(--tint);border-radius:18px;padding:16px;margin:0 0 18px;font-size:17px}
+.mine p{margin:0 0 12px}
+.done-card .mine{margin:18px 0 0}
 .st-group{font:700 21px/1.1 var(--display);margin-top:26px;display:flex;gap:8px;align-items:baseline}
 .st-group span{font:600 15px/1 var(--body);color:var(--muted);letter-spacing:0}
 .st-group.ok{color:var(--ok)}
@@ -178,7 +190,7 @@ const BIZ = {
   phone: '9842701567',            // where requests are texted
   phoneShow: '(984) 270-1567',
   share: 60,                      // consigner's percent
-  minValue: 20, minItems: 5, minTotal: 150,
+  minValue: 20, maxLb: 20, maxBox: '18 × 14 × 12 inches',  minItems: 5, minTotal: 150,
   unsoldDays: 90, replyDays: 14,  // from the agreement: text at 90 days, donate after 14 more with no reply
   // pickup times; the link the tracker makes can change them (#t=, #ahead=, #x=)
   windows: [['Morning', '9am–12pm'], ['Midday', '12–3pm'], ['Afternoon', '3–6pm'], ['Evening', '6–8pm']],
@@ -197,6 +209,14 @@ const BIZ = {
 const SB_URL = 'https://dlogajcdefkzfeqamzre.supabase.co';
 const SB_KEY = 'sb_publishable_iuPgpKvbMqijamtwLDCbKw_HLBACAjx';
 const STATUS_CODE = new URLSearchParams(location.hash.slice(1)).get('s') || '';
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REQ_CODE = (c => UUID_RE.test(c) ? c.toLowerCase() : '')(new URLSearchParams(location.hash.slice(1)).get('r') || '');
+/* the private code of the last request sent from this phone, kept apart from the form so Start over does not lose it */
+const MY_KEY = 'cc-my-request';
+let myReq = null;
+try { const m = JSON.parse(localStorage.getItem(MY_KEY) || 'null'); if (m && UUID_RE.test(m.id) && Date.now() - m.at < 240 * 864e5) myReq = m; } catch (e) {}
+function rememberReq(id) { myReq = { id, at: Date.now() }; try { localStorage.setItem(MY_KEY, JSON.stringify(myReq)); } catch (e) {} }
+const statusLink = id => location.origin + location.pathname + '#r=' + id;
 
 /* ---------- state, kept on this phone so nothing is lost if they leave ---------- */
 const KEY = 'cc-pickup-v1';
@@ -309,6 +329,9 @@ function render() {
 
 function welcome() {
   return [h('section', { class: 'screen' },
+    myReq ? h('div', { class: 'mine' },
+      h('p', null, h('b', null, 'You sent a request on ' + new Date(myReq.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '.'), ' See if I\'ve accepted your items and where they stand.'),
+      h('button', { class: 'btn', type: 'button', on: { click: () => openStatus(myReq.id) } }, 'Check my status')) : null,
     h('h1', null, 'Sell your stuff without lifting a finger'),
     h('p', { class: 'lede' }, 'I pick it up from your porch and sell it on eBay. You get ' + BIZ.share + '% of the sale after eBay\'s fees and shipping come out.'),
     h('p', { class: 'lede', style: 'font-size:16px' }, 'Example: it sells for $50, eBay fees and shipping take $17, so $33 is left and you get $' + (33 * BIZ.share / 100).toFixed(2) + '.'),
@@ -318,13 +341,33 @@ function welcome() {
       li('3', 'Read the short agreement', 'Two choices and a tick box. No printing.'),
       li('4', 'I text you back', 'I\'ll let you know what I can take and confirm the day.')),
     S.items.length ? h('p', { class: 'tip' }, h('b', null, 'Welcome back. '), 'Your request is saved right where you left it.') : null,
+    takeList(),
     h('details', { class: 'terms' }, h('summary', null, 'How you get paid'),
       h('ul', null,
         h('li', null, 'You get ' + BIZ.share + '% of the sale after eBay fees and shipping. I pay for boxes and packing.'),
         h('li', null, 'I pay every two weeks, by Venmo or Zelle, once the buyer\'s return window has passed. The first payment is usually 5–6 weeks after pickup.'),
         h('li', null, 'If something hasn\'t sold after 90 days, I\'ll text you. You can take it back, or I\'ll donate it.'),
         h('li', null, 'The agreement is short. You read it and agree at the end of this form.'))),
-    h('p', { class: 'lede', style: 'font-size:16px;margin-top:16px' }, 'Already selling with me? Text me at ' + BIZ.phoneShow + ' and I\'ll send a link that shows where your items stand.'))];
+    myReq ? null : h('p', { class: 'lede', style: 'font-size:16px;margin-top:16px' }, 'Already selling with me? Text me at ' + BIZ.phoneShow + ' and I\'ll send a link that shows where your items stand.'))];
+}
+function takeList() {
+  return h('div', { class: 'take' },
+    h('h2', null, 'What I take'),
+    h('p', null, 'Each thing has to:'),
+    h('ul', null,
+      h('li', null, 'Sell for about ', h('b', null, '$' + BIZ.minValue + ' or more')),
+      h('li', null, 'Weigh ', h('b', null, 'under ' + BIZ.maxLb + ' lb')),
+      h('li', null, 'Fit in a box about ', h('b', null, BIZ.maxBox), ', roughly the size of a microwave')),
+    h('p', null, h('b', null, 'Good examples: '), 'electronics, small appliances, tools, toys and LEGO, sports gear, collectibles, brand-name clothes and shoes.'),
+    h('h2', null, 'What I don\'t take'),
+    h('ul', { class: 'no' },
+      h('li', null, 'Furniture, or anything too big or heavy to ship'),
+      h('li', null, 'Anything broken or missing parts'),
+      h('li', null, 'Mattresses, car seats and cribs'),
+      h('li', null, 'Recalled items'),
+      h('li', null, 'Weapons or alcohol'),
+      h('li', null, 'Opened makeup or food')),
+    h('p', null, 'Not sure about something? Add it anyway and I\'ll tell you.'));
 }
 function li(n, b, s) { return h('li', null, h('span', { class: 'n', 'aria-hidden': 'true' }, n), h('div', null, h('b', null, b), h('span', null, s))); }
 
@@ -335,7 +378,8 @@ function stuff() {
     h('p', { class: 'lede' }, 'Add a photo of each thing and say what it is. Add a note if there\'s anything I should know.'),
     S.items.map((it, i) => itemCard(it, i)),
     h('button', { class: 'another', type: 'button', on: { click: () => { S.items.push({ id: newId(), title: '', worth: '', photos: [] }); save(); render(); const cards = document.querySelectorAll('.item'); cards[cards.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); } } }, '+ Add another item'),
-    h('p', { class: 'tip' }, h('b', null, 'What I can take: '), 'things that should sell for $' + BIZ.minValue + ' or more, fit in a moving box, and weigh under 30 lb. Not sure about something? Add it anyway and I\'ll tell you.'),
+    h('details', { class: 'terms' }, h('summary', null, 'What I take and don\'t take'), takeList()),
+    h('p', { class: 'tip' }, h('b', null, 'Each thing has to: '), 'sell for $' + BIZ.minValue + ' or more, weigh under ' + BIZ.maxLb + ' lb, and fit in a box about ' + BIZ.maxBox + '.'),
     h('p', { class: 'need', id: 'minNote', role: 'status' }, minNote()),
     h('p', { class: 'err', id: 'stuffErr', role: 'alert' }))];
 }
@@ -427,7 +471,7 @@ function terms() {
     h('p', { class: 'lede' }, 'This is between me (' + BIZ.name + ') and you. Read it, make two choices, and tick the box at the bottom.'),
     h('div', { class: 'agr' },
       sec('1. What I\'ll take',
-        h('p', null, 'Send me photos of your stuff and I\'ll let you know what I can take. I only take things I think will sell for $' + BIZ.minValue + ' or more, and that\'s my call. Each item has to fit in a standard box (about 24 × 18 × 18 inches) and weigh under 30 lbs. Pickups need at least ' + BIZ.minItems + ' items worth about $' + BIZ.minTotal + ' total in expected sales.'),
+        h('p', null, 'Send me photos of your stuff and I\'ll let you know what I can take. I only take things I think will sell for $' + BIZ.minValue + ' or more, and that\'s my call. Each item has to fit in a box about ' + BIZ.maxBox + ' and weigh under ' + BIZ.maxLb + ' lbs. Pickups need at least ' + BIZ.minItems + ' items worth about $' + BIZ.minTotal + ' total in expected sales.'),
         h('p', null, h('b', null, 'Porch pickup: '), 'you don\'t have to be home. Leave everything on your porch at a time we agree on, and I\'ll grab it.')),
       sec('2. Selling it',
         h('p', null, 'I list everything on eBay and set the prices. I handle the photos, buyer questions, packing and shipping. You don\'t have to do anything.'),
@@ -457,7 +501,19 @@ function terms() {
     h('p', { class: 'err', id: 'termsErr', role: 'alert' }))];
 }
 
-/* ---------- status: everything shown comes from inside the link, nothing is looked up ---------- */
+/* ---------- status. A link with r= is looked up live with its private code; an older link with s= carries a snapshot inside itself ---------- */
+async function openStatus(id) {
+  statusView = { loading: true, live: true, id }; render(); window.scrollTo(0, 0);
+  try {
+    const sb = await loadClient();
+    const { data, error } = await sb.rpc('request_status', { rid: id });
+    if (error) throw error;
+    if (!data) statusView = { bad: true, live: true, id, missing: true };
+    else if (data.k === 'live') statusView = { ...shapeStatus(data.data), live: true, id };
+    else statusView = { pre: data.k === 'seen' ? 'seen' : 'sent', at: String(data.at || '').slice(0, 10), live: true, id };
+  } catch (e) { statusView = { bad: true, live: true, id }; }
+  render(); window.scrollTo(0, 0);
+}
 async function unpackStatus(code) {
   if (code.length < 8 || code.length > 20000) throw new Error('size');
   const bin = atob(code.slice(1).replace(/-/g, '+').replace(/_/g, '/'));
@@ -465,20 +521,42 @@ async function unpackStatus(code) {
   if (code[0] === '1') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
   else if (code[0] !== '0') throw new Error('kind');
   const o = JSON.parse(new TextDecoder().decode(bytes));
-  if (!o || o.v !== 1 || !Array.isArray(o.i)) throw new Error('shape');
+  if (!o || o.v !== 1) throw new Error('shape');
+  return shapeStatus(o);
+}
+function shapeStatus(o) {
+  if (!o || !Array.isArray(o.i)) throw new Error('shape');
   const str = (v, n) => String(v == null ? '' : v).slice(0, n);
   const day = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
   const num = v => (v === null || v === undefined || v === '' || !isFinite(Number(v))) ? null : Number(v);
   return { name: str(o.n, 30), asOf: day(o.d), payday: day(o.pd), share: num(o.sh), unsold: num(o.u) || BIZ.unsoldDays,
     items: o.i.slice(0, 80).filter(Array.isArray).map(r => ({ tag: str(r[0], 12), title: str(r[1], 80) || 'Item', k: str(r[2], 1), a: r.slice(3) })),
+    passed: (Array.isArray(o.x) ? o.x : []).slice(-20).filter(Array.isArray).map(r => ({ title: str(r[0], 80) || 'Item', d: day(r[1]) })), none: !!o.none, gone: !!o.gone,
     day, num, str };
 }
 const niceDay = s => s ? new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : '';
 const plusDays = (s, n) => { const d = new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 const cash = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const GROUPS = [['r', 'Ready to pay'], ['s', 'Sold'], ['l', 'For sale on eBay'], ['h', 'Getting listed'], ['p', 'Waiting for pickup'], ['b', 'Came back'], ['d', 'Paid'], ['z', 'Closed']];
+const GROUPS = [['r', 'Ready to pay'], ['s', 'Sold'], ['l', 'For sale on eBay'], ['h', 'Getting listed'], ['p', 'Accepted, waiting for pickup'], ['q', 'Still checking'], ['b', 'Came back'], ['d', 'Paid'], ['z', 'Closed']];
 function statusScreen(st) {
   if (st.loading) return [h('section', { class: 'screen' }, h('h1', null, 'Opening your items'))];
+  const again = () => h('div', { class: 'send' }, h('button', { class: 'btn ghost', type: 'button', on: { click: () => openStatus(st.id) } }, 'Check again'));
+  if (st.bad && st.live) return [h('section', { class: 'screen' },
+    h('h1', null, st.missing ? 'I couldn\'t find that request' : 'That didn\'t load'),
+    h('p', { class: 'lede' }, st.missing ? 'The link may be cut off, or the request is too old. Text me at ' + BIZ.phoneShow + ' and I\'ll send a fresh link.' : 'Check your connection and try again.'),
+    st.missing ? null : again(), foot())];
+  if (st.pre) return [h('section', { class: 'screen' },
+    h('h1', null, st.pre === 'sent' ? 'I got your request' : 'I\'ve gone through your request'),
+    h('p', { class: 'lede' }, st.pre === 'sent'
+      ? (st.at ? 'Sent ' + niceDay(st.at) + '. ' : '') + 'I haven\'t gone through it yet. I\'ll text you within a day about what I can take, and this page will show it too.'
+      : 'Check your texts for what I can take. Nothing is on your list here yet. If you didn\'t hear from me, text ' + BIZ.phoneShow + '.'),
+    h('div', { class: 'summary' }, h('dl', null,
+      h('dt', null, 'Request'), h('dd', null, h('b', null, 'Received')),
+      h('dt', null, 'Accepted'), h('dd', null, st.pre === 'sent' ? 'Not yet. I\'m still looking.' : 'See my text'))),
+    again(), foot())];
+  if (st.gone) return [h('section', { class: 'screen' },
+    h('h1', null, 'This request was closed'),
+    h('p', { class: 'lede' }, 'I\'m not picking anything up from it. If that\'s a surprise, text me at ' + BIZ.phoneShow + '.'), foot())];
   if (st.bad) return [h('section', { class: 'screen' },
     h('h1', null, 'That status link didn\'t open'),
     h('p', { class: 'lede' }, 'Part of the link may have been cut off. Text me at ' + BIZ.phoneShow + ' and I\'ll send a fresh one.'),
@@ -488,7 +566,8 @@ function statusScreen(st) {
   const cards = {};
   for (const it of st.items) {
     const a = it.a, lines = []; let g = it.k, link = null;
-    if (it.k === 'p') { lines.push('Porch pickup' + (day(a[0]) ? ' ' + niceDay(a[0]) : '') + (a[1] ? ', ' + st.str(a[1], 30) : '') + '. Leave it out a little before. You don\'t need to be home.'); }
+    if (it.k === 'p' && a[2]) { g = 'q'; lines.push('I\'m still looking into this one. I\'ll text you once I know.'); }
+    else if (it.k === 'p') { lines.push('Accepted. Porch pickup' + (day(a[0]) ? ' ' + niceDay(a[0]) : '') + (a[1] ? ', ' + st.str(a[1], 30) : '') + '. Leave it out a little before. You don\'t need to be home.'); }
     else if (it.k === 'h') { withMe++; lines.push((day(a[0]) ? 'Picked up ' + niceDay(a[0]) + '. ' : '') + 'I\'m getting it photographed and listed.'); }
     else if (it.k === 'l') {
       withMe++;
@@ -521,15 +600,22 @@ function statusScreen(st) {
       link ? h('p', null, h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, 'See the listing on eBay')) : null));
   }
   const total = st.items.length;
+  const passed = st.passed && st.passed.length ? [h('h2', { class: 'st-group' }, 'Not taken', h('span', null, String(st.passed.length))),
+    st.passed.map(x => h('div', { class: 'st-item' }, h('div', { class: 'top' }, h('b', null, x.title)), h('p', null, 'I couldn\'t take this one' + (x.d ? ' (' + niceDay(x.d) + ')' : '') + '. Please keep it off the porch.')))] : null;
+  if (st.live && st.none && !total) return [h('section', { class: 'screen' },
+    h('h1', null, (st.name ? 'Hi ' + st.name + '. ' : '') + 'I couldn\'t take these.'),
+    h('p', { class: 'lede' }, 'Sorry, none of the items in this request are ones I can sell. Check your texts for more, or text me at ' + BIZ.phoneShow + '.'),
+    passed, foot())];
   return [h('section', { class: 'screen' },
     h('h1', null, (st.name ? 'Hi ' + st.name + '. ' : '') + 'Here\'s your stuff.'),
-    h('p', { class: 'lede' }, (st.asOf ? 'As of ' + niceDay(st.asOf) + '. ' : '') + 'This shows how things stood when I texted you the link. Text me at ' + BIZ.phoneShow + ' for a fresh one.'),
+    h('p', { class: 'lede' }, st.live ? 'This page stays up to date' + (st.asOf ? ' (last updated ' + niceDay(st.asOf) + ')' : '') + '. Come back any time to check.' : (st.asOf ? 'As of ' + niceDay(st.asOf) + '. ' : '') + 'This shows how things stood when I texted you the link. Text me at ' + BIZ.phoneShow + ' for a fresh one.'),
     h('div', { class: 'summary' }, h('dl', null,
       h('dt', null, 'Items'), h('dd', null, total + (total === 1 ? ' item' : ' items') + (sold ? ', ' + sold + ' sold' : '') + (withMe ? ', ' + withMe + ' with me now' : '')),
       h('dt', null, 'Paid so far'), h('dd', null, h('b', null, cash(paid))),
       h('dt', null, 'Coming to you'), h('dd', null, h('b', null, cash(coming)), coming && st.payday ? ' (next payday ' + niceDay(st.payday) + ')' : ''))),
     total ? GROUPS.filter(g => cards[g[0]]).map(g => [h('h2', { class: 'st-group' + (g[0] === 'r' || g[0] === 'd' ? ' ok' : '') }, g[1], h('span', null, String(cards[g[0]].length))), cards[g[0]]])
       : h('p', { class: 'none', style: 'margin-top:18px' }, 'Nothing on your list yet.'),
+    passed,
     h('details', { class: 'terms' }, h('summary', null, 'How the money works'),
       h('ul', null,
         h('li', null, 'You get ' + (st.share != null ? st.share : BIZ.share) + '% of what\'s left after eBay fees and shipping. I pay for boxes and packing.'),
@@ -538,7 +624,7 @@ function statusScreen(st) {
         h('li', null, 'If something hasn\'t sold after ' + st.unsold + ' days, I\'ll text you. You can take it back, or I\'ll donate it.'))),
     h('div', { class: 'foot' },
       h('p', null, 'Questions? Text me at ', h('a', { href: 'sms:+1' + BIZ.phone }, BIZ.phoneShow), '.'),
-      h('p', null, 'Nothing on this page is stored online. It all came inside the link I texted you, so keep that link to yourself.')))];
+      h('p', null, st.live ? 'Only someone with your link can see this page, so keep the link to yourself.' : 'Nothing on this page is stored online. It all came inside the link I texted you, so keep that link to yourself.')))];
 }
 
 /* ---------- the message ---------- */
@@ -585,6 +671,10 @@ function sendScreen() {
     h('p', { class: 'lede' }, 'I\'ll text you back within a day about what I can take and to confirm ' + (S.date ? day.replace(/, \d{4}$/, '') : 'a pickup day') + '.'),
     S.sent && S.photoFails ? h('p', { class: 'lede' }, h('b', null, S.photoFails + (S.photoFails === 1 ? ' photo' : ' photos') + ' didn\'t upload.'), ' Please text ' + (S.photoFails === 1 ? 'it' : 'them') + ' to ' + BIZ.phoneShow + '.') : null,
     h('p', { class: 'lede' }, (S.sent ? 'Need to change something? ' : 'Didn\'t mean to send it yet? ') + 'Just text me at ' + BIZ.phoneShow + '.'),
+    S.sent && myReq ? h('div', { class: 'mine', style: 'text-align:left' },
+      h('p', null, h('b', null, 'See if I\'ve accepted your items. '), 'Your status page shows what I\'m taking and where each thing stands. Just come back to this page on this phone.'),
+      h('button', { class: 'btn', type: 'button', on: { click: () => openStatus(myReq.id) } }, 'Check my status'),
+      h('button', { class: 'small-link', type: 'button', style: 'margin-top:12px', on: { click: async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(statusLink(myReq.id)); b.textContent = 'Link copied. Paste it somewhere safe.'; } catch (x) { window.prompt('Copy your private status link:', statusLink(myReq.id)); } } } }, 'Copy my private status link (for another phone)')) : null,
     h('div', { class: 'send' }, h('button', { class: 'btn ghost', type: 'button', on: { click: startOver } }, 'Start a new request'),
       S.sent ? null : h('button', { class: 'another', type: 'button', style: 'margin-top:0', on: { click: () => { S.sentText = false; S.sentPhotos = false; save(); render(); window.scrollTo(0, 0); } } }, 'Back')),
     foot())];
@@ -689,7 +779,7 @@ async function sendNow() {
     const body = { v: 1, text: message(), name: S.name.trim(), phone: fmtPhone(S.phone), photos: paths, photoFails: fails, sentAt: new Date().toISOString() };
     const ins = await sb.from('requests').insert({ id, body });
     if (ins.error) throw ins.error;
-    S.sent = true; S.photoFails = fails; S.byText = false; save();
+    S.sent = true; S.photoFails = fails; S.byText = false; save(); rememberReq(id);
     sending = false; render(); window.scrollTo(0, 0);
   } catch (e) {
     sending = false;
@@ -780,7 +870,8 @@ $('#app').addEventListener('click', e => { if (e.target.closest('.day')) staleDa
 $('#reset').addEventListener('click', resetAll);
 $('#home').addEventListener('click', () => { statusView = null; go(0); });
 
-if (STATUS_CODE) { statusView = { loading: true, bad: false, items: [] }; unpackStatus(STATUS_CODE).then(st => { statusView = st; render(); window.scrollTo(0, 0); }).catch(() => { statusView = { bad: true }; render(); }); }
+if (REQ_CODE) openStatus(REQ_CODE);
+else if (STATUS_CODE) { statusView = { loading: true, bad: false, items: [] }; unpackStatus(STATUS_CODE).then(st => { statusView = st; render(); window.scrollTo(0, 0); }).catch(() => { statusView = { bad: true }; render(); }); }
 openDb().then(db => { idb = db; oldPhotos.forEach(delPhoto); if (!statusView) render(); });
 render();
 })();
