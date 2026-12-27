@@ -194,16 +194,23 @@ const KEY = 'cc-pickup-v1';
 let S = { ver: 2, step: 0, items: [], address: '', porch: '', date: '', slot: -1, name: '', phone: '', auction: '', pay: '', payHandle: '', agree: false, opened: false, sentText: false, sentPhotos: false };
 const urls = new Map();     // photo id -> object URL
 const blobs = new Map();    // photo id -> File
+const AWAY_MS = 3 * 60 * 60 * 1000;   // three hours
+let oldPhotos = [];
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (s && s.items) {
     // requests saved before the agreement step was added: step 4 used to be the send screen
     if (!s.ver && s.step === 4 && s.sentText) s.step = 5;
+    // back after a long break: a sent request is finished, so start clean; an unsent one opens on the first screen with everything kept
+    if (s.at && Date.now() - s.at > AWAY_MS) {
+      if (s.sentText) { oldPhotos = s.items.flatMap(i => i.photos || []); Object.assign(s, { step: 0, items: [], date: '', slot: -1, agree: false, opened: false, sentText: false, sentPhotos: false }); }
+      else s.step = 0;
+    }
     s.ver = 2; S = Object.assign(S, s);
     if (S.pay === 'cash') { S.pay = ''; if (S.step > 4) S.step = 4; }   // cash is no longer offered
   }
 } catch (e) {}
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { S.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 /* photos live in IndexedDB so a trip to Messages and back keeps them */
 let idb = null;
@@ -687,7 +694,7 @@ $('#app').addEventListener('click', e => { if (e.target.closest('.day')) staleDa
 $('#home').addEventListener('click', () => { statusView = null; go(0); });
 
 if (STATUS_CODE) { statusView = { loading: true, bad: false, items: [] }; unpackStatus(STATUS_CODE).then(st => { statusView = st; render(); window.scrollTo(0, 0); }).catch(() => { statusView = { bad: true }; render(); }); }
-openDb().then(db => { idb = db; if (!statusView) render(); });
+openDb().then(db => { idb = db; oldPhotos.forEach(delPhoto); if (!statusView) render(); });
 render();
 })();
 </script>
