@@ -230,7 +230,12 @@ label.btn.dis{opacity:.5;pointer-events:none}
 .rq-they{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .rq-why{margin:8px 0 2px;font-size:14px;overflow-wrap:anywhere}
 .rq-care{font-size:13.5px;font-weight:600;color:var(--warn);margin:4px 0 2px}
-.rq-edit{display:grid;grid-template-columns:minmax(0,1fr) 104px 148px;gap:6px;margin-top:8px}
+.rq-edit{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:6px;margin-top:8px}
+.seg{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.seg button{appearance:none;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:18px;min-height:42px;padding:6px 4px;font-weight:700;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.seg .seg-take[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+.seg .seg-pass[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:var(--surface)}
 .rq-edit input,.rq-edit select{border:1.5px solid var(--line);background:var(--bg);border-radius:6px;padding:8px 10px;min-height:40px;width:100%;min-width:0}
 #rq-tally{margin-top:10px;font-weight:500}
 #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:6px;font-weight:500;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}
@@ -262,8 +267,7 @@ label.btn.dis{opacity:.5;pointer-events:none}
   .fields{grid-template-columns:1fr}
   .irow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;border-bottom:1px solid var(--line);padding-bottom:8px}
   .irow .t{grid-column:1/-1}
-  .rq-edit{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .rq-edit .t{grid-column:1/-1}
+  .rq-edit{grid-template-columns:minmax(0,1fr) 96px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -1200,7 +1204,10 @@ function openRequestReview(r) {
     const a = row.ai, s = row.src;
     const title = h('input', { type: 'text', id: 'rq-t' + k, class: 't', 'aria-label': 'Item name', placeholder: 'What is it?' }); title.value = row.title || '';
     const exp = h('input', { type: 'number', id: 'rq-e' + k, step: '1', min: '0', inputMode: 'decimal', placeholder: 'Expect $', 'aria-label': 'Expected price in dollars' }); exp.value = row.expected != null ? row.expected : '';
-    const sel = h('select', { id: 'rq-p' + k, 'aria-label': 'Your decision' }, [['take', 'Take it'], ['maybe', 'Look it up first'], ['pass', 'Pass']].map(([v, l]) => h('option', { value: v }, l))); sel.value = row.pick;
+    const setPick = v => { row.pick = v; row.touched = true; card.classList.toggle('off', v === 'pass'); for (const b of sel.children) b.setAttribute('aria-pressed', String(b.dataset.v === v)); drawTally(); };
+    const sel = h('div', { class: 'seg', role: 'group', 'aria-label': 'Your decision' }, [['take', 'Accept'], ['maybe', 'Not sure'], ['pass', 'Reject']].map(([v, l]) =>
+      h('button', { type: 'button', id: 'rq-p' + k + '-' + v, class: 'seg-' + v, 'data-v': v, 'aria-pressed': String(row.pick === v), on: { click: () => setPick(v) } }, l)));
+    const mine = !(a && a.photos.length) ? st.photos.filter(p => p.item === k + 1) : [];
     const they = s.title ? ['They wrote: “' + s.title + '”', s.expected ? 'guess ' + usd(cents(s.expected)) : '', s.photos ? plural(s.photos, 'photo') : ''].filter(Boolean).join(', ') : (s.extra ? 'Seen in the photos, not on their list' : '');
     const q = (a && a.search) || (row.title && !/^see photo$/i.test(row.title) ? row.title : '');
     const rc = a && REC[a.rec];
@@ -1211,6 +1218,7 @@ function openRequestReview(r) {
         they && h('span', { class: 'rq-they' }, they)),
       s.note && h('p', { class: 'rq-they' }, 'Their note: ' + s.note),
       a && a.photos.length ? h('div', { class: 'thumbs' }, a.photos.filter(n => st.photos[n - 1]).map(n => thumb(st.photos[n - 1], n))) : null,
+      mine.length ? h('div', { class: 'thumbs' }, mine.map(p => { const t = thumb(p, st.photos.indexOf(p) + 1); t.style.cursor = 'zoom-in'; t.addEventListener('click', () => showPhoto(p.blob)); return t; })) : null,
       a && h('p', { class: 'rq-why' }, a.name && h('b', null, a.name + '. '), a.why),
       a && a.careful && h('p', { class: 'rq-care' }, '⚠ ' + a.careful),
       (a || q) && h('p', { class: 'hint' }, aiRange(a) && 'AI guess: ' + aiRange(a) + ' used. A guess, not live prices. ',
@@ -1218,7 +1226,6 @@ function openRequestReview(r) {
       h('div', { class: 'rq-edit' }, title, exp, sel));
     title.addEventListener('input', () => { row.title = title.value; });
     exp.addEventListener('input', () => { row.expected = exp.value === '' ? null : Math.max(0, Number(exp.value) || 0); drawTally(); });
-    sel.addEventListener('change', () => { row.pick = sel.value; row.touched = true; card.classList.toggle('off', row.pick === 'pass'); drawTally(); });
     return card;
   }
   function drawRows() {
@@ -1303,22 +1310,23 @@ function openRequestReview(r) {
     sample && h('div', { class: 'ai-acts' }, file, addBtn, goBtn, stopBtn),
     status);
   const extra = h('div', null, aiBox, h('h3', { class: 'sub' }, 'Items'), list,
-    h('div', { class: 'ai-acts' }, btn('Add an item by hand', () => { rows.push({ src: {}, title: '', expected: null, pick: 'take', ai: null, touched: true }); drawRows(); const el = $('#rq-t' + (rows.length - 1)); if (el) el.focus(); }, 'small')),
+    h('div', { class: 'ai-acts' }, btn('Accept all', () => { for (const x of rows) { x.pick = 'take'; x.touched = true; } drawRows(); }, 'small'), btn('Reject all', () => { for (const x of rows) { x.pick = 'pass'; x.touched = true; } drawRows(); }, 'small'), btn('Add an item by hand', () => { rows.push({ src: {}, title: '', expected: null, pick: 'take', ai: null, touched: true }); drawRows(); const el = $('#rq-t' + (rows.length - 1)); if (el) el.focus(); }, 'small')),
     tally);
   drawRows(); drawStrip();
   if (r.photoPaths && r.photoPaths.length) (async () => {
     say('Loading their ' + plural(r.photoPaths.length, 'photo') + '…'); let bad = 0;
     for (const path of r.photoPaths) {
-      try { const d = await sb.storage.from('request-photos').download(path); if (d.error) throw d.error; const ph = await loadPhoto(d.data); if (!st.alive) return; st.photos.push(ph); }
+      try { const d = await sb.storage.from('request-photos').download(path); if (d.error) throw d.error; const ph = await loadPhoto(d.data); if (!st.alive) return; ph.item = Number((/\/(\d+)-\d+\.jpg$/.exec(path) || [])[1]) || 0; st.photos.push(ph); }
       catch (e) { bad++; }
       if (!st.alive) return;
       drawStrip();
     }
+    if (st.photos.some(p => p.item) && !document.activeElement.closest('.rq')) drawRows();
     say((bad ? plural(bad, 'photo') + ' could not be loaded. ' : '') + (st.photos.length ? plural(st.photos.length, 'photo') + ' from their request.' : ''), bad > 0);
   })();
 
   openForm({ title: r.name ? 'New request from ' + r.name : 'New request',
-    intro: (r.items.length ? plural(r.items.length, 'item') + (nPh ? ', ' + plural(nPh, 'photo') + (r.requestId ? '' : ' in your texts') : '') + '. ' : '') + 'Check the details, decide on each item, then save. You get a reply to send them at the end.',
+    intro: (r.items.length ? plural(r.items.length, 'item') + (nPh ? ', ' + plural(nPh, 'photo') + (r.requestId ? '' : ' in your texts') : '') + '. ' : '') + 'Check the details, tap Accept or Reject on each item, then save. The customer\'s status page shows your answer. You get a reply to send them at the end.',
     callout: [match && 'Same phone number as ' + match.name + ', already in People. These items go on their record.',
       r.agreed ? 'They agreed to your consignment agreement on the pickup page' + (r.payMethod ? ', paid by ' + (PAY.find(p => p[0] === r.payMethod) || PAY[0])[1].toLowerCase() + (r.payHandle ? ' (' + r.payHandle + ')' : '') : '') + (r.auctionPref ? ', ' + (r.auctionPref === 'auto' ? 'no need to ask before an auction' : 'text first before an auction') : '') + '.'
         : (r.name && 'No agreement in this request. Get it agreed or signed before pickup.')].filter(Boolean).join(' ') || null,
@@ -1513,12 +1521,26 @@ function renderSheet() {
     dlg.replaceChildren(...personSheet({ id: ui.sheet.id, ...d }, dlg));
   }
 }
+/* an item saved as "not sure yet": accept keeps it, reject takes it off the list and tells the customer's status page */
+function acceptItem(it) { return saveItem(it, { checkFirst: null }, 'Looked it up, accepted').then(() => toast('Accepted. Their status page shows it.')).catch(() => {}); }
+function rejectItem(it) {
+  const c = S.consigners.get(it.consignerId), nm = String(it.title || 'Item').slice(0, 70);
+  confirmDo('Reject ' + nm + '?', 'It comes off your list and their status page shows it as not taken. You get a text to send them.', 'Reject', async () => {
+    try {
+      if (c) await write('consigners', it.consignerId, { ...c, passed: [...(Array.isArray(c.passed) ? c.passed : []), { t: nm, d: today() }].slice(-20) });
+      await remove('items', it.id);
+    } catch (e) { return; }
+    toast('Rejected.');
+    if (c) setTimeout(() => openMessage('Tell ' + first(c.name), 'To ' + c.name + (c.phone ? ', ' + c.phone : ''),
+      'Hi ' + first(c.name) + ', it\'s ' + cfg('biz') + '. I looked into the ' + nm + ' and I have to pass on it, sorry. Please leave it off the porch. Everything else is still on.'), 0);
+  });
+}
 function fact(k, v) { return v == null || v === '' ? [] : [h('dt', null, k), h('dd', null, v)]; }
 function itemSheet(it, dlg) {
   const st = stage(it), c = who(it), m = moneyOf(it), t = today();
   const steps = [];
   if (it.status === 'pending') steps.push(btn('Mark picked up', () => actPickedUp([it], it.title), 'primary'));
-  if (it.checkFirst) steps.push(btn('Done looking it up', () => saveItem(it, { checkFirst: null }, 'Looked it up, keeping it').then(() => toast('Marked as checked.')).catch(() => {})));
+  if (it.checkFirst) steps.push(btn('Accept', () => acceptItem(it), 'primary'), btn('Reject', () => { closeSheet(); rejectItem(it); }));
   if (it.status === 'onhand') steps.push(btn('Mark listed', () => actList(it), 'primary'));
   if (it.status === 'listed') steps.push(btn('Mark sold', () => actSold(it), 'primary'), btn('Change price or format', () => actReprice(it)));
   if (it.status === 'listed' && c && c.auctionPref !== 'auto') steps.push(btn('Ask about an auction', () => openMessage('Ask before auction', 'To ' + c.name + (c.phone ? ', ' + c.phone : ''), auctionText(it), { label: 'Note that I asked', run: () => saveItem(it, {}, 'Asked about switching to auction') })));
@@ -1640,6 +1662,9 @@ function buildTasks() {
       lines: [plural(r.items.length, 'item') + (n ? ', ' + plural(n, 'photo') : ''), r.pickupDate ? 'Asked for ' + fmt(r.pickupDate) + (r.pickupTime ? ', ' + r.pickupTime : '') : 'No pickup day chosen', sent && 'Sent ' + sent].filter(Boolean),
       acts: [btn('Review', () => openIncoming(rq), 'primary'), btn('Dismiss', () => dismissRequest(rq), 'quiet')] });
   }
+  for (const it of items.filter(i => i.status === 'pending' && i.checkFirst))
+    now.push({ tone: 'warn', verb: 'Decide', title: it.title, lines: [((S.consigners.get(it.consignerId) || {}).name || 'Someone') + ' is waiting to hear if you will take it', it.pickupDate && 'Pickup ' + fmt(it.pickupDate)].filter(Boolean),
+      acts: [btn('Accept', () => acceptItem(it), 'primary small'), btn('Reject', () => rejectItem(it), 'small'), btn('Open', () => openSheet('item', it.id), 'small quiet')] });
   for (const it of items.filter(i => i.status === 'sold' && !i.shipped))
     now.push({ tone: 'bad', verb: 'Ship', title: it.title, lines: [(it.sku || '') + (it.location ? '  stored at ' + it.location : ''), 'Sold ' + fmt(it.soldDate) + ' for ' + usd(cents(it.soldPrice))], acts: [btn('Mark shipped', () => actShipped(it), 'primary small'), btn('Open', () => openSheet('item', it.id), 'small quiet')] });
 
