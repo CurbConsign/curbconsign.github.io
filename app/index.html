@@ -315,7 +315,7 @@ const STAGE = {
 const ROUTES = [['today', 'Today'], ['items', 'Items'], ['people', 'People'], ['payouts', 'Payouts'], ['setup', 'Setup']];
 
 /* ---------- state ---------- */
-const S = { mode: 'loading', slow: false, dead: false, consigners: new Map(), items: new Map(), payouts: new Map(), settings: {}, loaded: {} };
+const S = { mode: 'loading', slow: false, dead: false, consigners: new Map(), items: new Map(), payouts: new Map(), settings: {}, loaded: {}, requests: [] };
 const ui = { route: 'today', q: '', stage: 'all', who: '', sheet: null };
 let downloads = null, sample = null, lastSku = 0;
 
@@ -968,6 +968,58 @@ function parseRequest(text) {
   }
   return r;
 }
+/* ---------- requests sent from the customer page ---------- */
+const photoPaths = b => (Array.isArray((b || {}).photos) ? b.photos : []).filter(p => typeof p === 'string' && /^[0-9a-f-]{36}\/\d{1,2}-\d{1,2}\.jpg$/.test(p));
+async function loadRequests() {
+  if (!sb || S.mode !== 'cloud' && S.mode !== 'loading') return;
+  const { data, error } = await sb.from('requests').select('id,created_at,body').eq('status', 'new').order('created_at');
+  if (error) return;                                   // not set up yet, or offline: leave the list as it is
+  const list = data || [];
+  if (JSON.stringify(list.map(r => r.id)) !== JSON.stringify(S.requests.map(r => r.id))) { S.requests = list; queueRender(); }
+}
+function openIncoming(rq) {
+  const b = rq.body || {}, r = parseRequest(String(b.text || ''));
+  if (!r.name) r.name = String(b.name || '').slice(0, 80);
+  if (!r.phone) r.phone = String(b.phone || '').slice(0, 30);
+  r.requestId = rq.id; r.photoPaths = photoPaths(b).slice(0, AI_MAX_PHOTOS); r.photoFails = Number(b.photoFails) || 0;
+  openRequestReview(r);
+}
+async function finishRequest(id) {
+  S.requests = S.requests.filter(r => r.id !== id); queueRender();
+  const { error } = await sb.from('requests').update({ status: 'done' }).eq('id', id);
+  if (error) toast('The request was saved, but could not be cleared from Today. Dismiss it by hand.', 'bad');
+}
+function dismissRequest(rq) {
+  confirmDo('Dismiss this request?', 'It comes off your list and its photos are deleted. The customer is not told, so text them if they are waiting on you.', 'Dismiss', async () => {
+    const paths = photoPaths(rq.body);
+    if (paths.length) await sb.storage.from('request-photos').remove(paths);
+    const { error } = await sb.from('requests').delete().eq('id', rq.id);
+    if (error) { toast('Could not dismiss it. Check your connection and try again.', 'bad'); return; }
+    S.requests = S.requests.filter(r => r.id !== rq.id); queueRender(); toast('Request dismissed.');
+  });
+}
+/* requests handled more than 60 days ago, and their photos, are cleared out so storage does not fill up */
+async function tidyRequests() {
+  try {
+    const cutoff = new Date(Date.now() - 60 * 864e5).toISOString();
+    const { data } = await sb.from('requests').select('id,body').neq('status', 'new').lt('created_at', cutoff).limit(40);
+    for (const rq of data || []) {
+      const paths = photoPaths(rq.body);
+      if (paths.length) await sb.storage.from('request-photos').remove(paths);
+      await sb.from('requests').delete().eq('id', rq.id);
+    }
+  } catch (e) {}
+}
+function showPhoto(blob) {
+  const url = URL.createObjectURL(blob);
+  const close = () => { box.remove(); URL.revokeObjectURL(url); document.removeEventListener('keydown', esc, true); };
+  const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } };
+  const box = h('div', { style: 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:12px;cursor:zoom-out', role: 'dialog', 'aria-label': 'Photo', on: { click: close } },
+    h('img', { src: url, alt: 'Customer photo', style: 'max-width:100%;max-height:100%;object-fit:contain;border-radius:6px' }));
+  document.addEventListener('keydown', esc, true);
+  ($('#form').open ? $('#form') : document.body).append(box);
+}
+
 function openPaste() {
   const blank = () => openRequestReview({ name: '', phone: '', address: '', porch: '', pickupDate: '', pickupTime: '', items: [] });
   openForm({ title: 'Paste a request', intro: 'When someone uses your pickup page, their request comes to you as a text. Press and hold it in Messages, tap Copy, and paste it here.',
@@ -1168,6 +1220,7 @@ function openRequestReview(r) {
   function drawStrip() {
     strip.replaceChildren(...st.photos.map((p, k) => {
       const t = thumb(p, k + 1);
+      t.style.cursor = 'zoom-in'; t.addEventListener('click', e => { if (!e.target.closest('button')) showPhoto(p.blob); });
       t.append(h('button', { type: 'button', 'aria-label': 'Remove photo ' + (k + 1), on: { click: () => { if (st.busy) return; st.photos.splice(k, 1); for (const x of rows) if (x.ai) x.ai.photos = []; drawStrip(); drawRows(); } } }, '✕'));
       return t;
     }));
@@ -1236,7 +1289,7 @@ function openRequestReview(r) {
     h('h3', { class: 'sub' }, 'Check the photos with AI'),
     sample
       ? h('p', { class: 'hint' }, 'Save their photos from Messages to your Photos, then add them here' + (nPh ? ' (they sent ' + nPh + ')' : '') + '. The AI names each item and suggests take it, pass, or look it up, with a reason. Only the photos and the item descriptions are sent, never the name, phone or address. The photos are not saved here.')
-      : h('p', { class: 'hint' }, 'The AI photo check is not connected yet. For now, decide each item by hand.'),
+      : h('p', { class: 'hint' }, (r.photoPaths && r.photoPaths.length ? 'Tap a photo to see it larger. ' : '') + (r.photoFails ? plural(r.photoFails, 'photo') + ' did not upload from their phone; they were asked to text ' + (r.photoFails === 1 ? 'it' : 'them') + '. ' : '') + 'The AI photo check is not connected yet. For now, decide each item by hand.'),
     strip,
     sample && h('div', { class: 'ai-acts' }, file, addBtn, goBtn, stopBtn),
     status);
@@ -1244,9 +1297,19 @@ function openRequestReview(r) {
     h('div', { class: 'ai-acts' }, btn('Add an item by hand', () => { rows.push({ src: {}, title: '', expected: null, pick: 'take', ai: null, touched: true }); drawRows(); const el = $('#rq-t' + (rows.length - 1)); if (el) el.focus(); }, 'small')),
     tally);
   drawRows(); drawStrip();
+  if (r.photoPaths && r.photoPaths.length) (async () => {
+    say('Loading their ' + plural(r.photoPaths.length, 'photo') + '…'); let bad = 0;
+    for (const path of r.photoPaths) {
+      try { const d = await sb.storage.from('request-photos').download(path); if (d.error) throw d.error; const ph = await loadPhoto(d.data); if (!st.alive) return; st.photos.push(ph); }
+      catch (e) { bad++; }
+      if (!st.alive) return;
+      drawStrip();
+    }
+    say((bad ? plural(bad, 'photo') + ' could not be loaded. ' : '') + (st.photos.length ? plural(st.photos.length, 'photo') + ' from their request.' : ''), bad > 0);
+  })();
 
   openForm({ title: r.name ? 'New request from ' + r.name : 'New request',
-    intro: (r.items.length ? plural(r.items.length, 'item') + (nPh ? ', ' + plural(nPh, 'photo') + ' in your texts' : '') + '. ' : '') + 'Check the details, decide on each item, then save. You get a reply to send them at the end.',
+    intro: (r.items.length ? plural(r.items.length, 'item') + (nPh ? ', ' + plural(nPh, 'photo') + (r.requestId ? '' : ' in your texts') : '') + '. ' : '') + 'Check the details, decide on each item, then save. You get a reply to send them at the end.',
     callout: [match && 'Same phone number as ' + match.name + ', already in People. These items go on their record.',
       r.agreed ? 'They agreed to your consignment agreement on the pickup page' + (r.payMethod ? ', paid by ' + (PAY.find(p => p[0] === r.payMethod) || PAY[0])[1].toLowerCase() + (r.payHandle ? ' (' + r.payHandle + ')' : '') : '') + (r.auctionPref ? ', ' + (r.auctionPref === 'auto' ? 'no need to ask before an auction' : 'text first before an auction') : '') + '.'
         : (r.name && 'No agreement in this request. Get it agreed or signed before pickup.')].filter(Boolean).join(' ') || null,
@@ -1286,6 +1349,7 @@ function openRequestReview(r) {
         }
       }
       st.alive = false;
+      if (r.requestId) finishRequest(r.requestId);
       const text = replyText(v, rows), to = (v.name || 'them') + (v.phone ? ', ' + v.phone : '');
       toast(keep.length ? plural(keep.length, 'item') + ' saved for pickup. Send ' + first(v.name) + ' the reply.' : 'Nothing saved. Send the reply so they know.');
       setTimeout(() => openMessage('Reply to ' + (v.name ? first(v.name) : 'them'), 'To ' + to, text, cid ? { label: 'Open their record', run: async () => { setTimeout(() => openSheet('person', cid), 0); } } : null), 0);
@@ -1366,7 +1430,7 @@ function pickupSetup() {
   const link = pickupLink();
   return [h('h2', null, 'Customer pickup page'),
     h('div', { class: 'setup' },
-      h('p', null, 'Customers use this page to send you photos, their address and a pickup time, and to read and agree to your agreement. Status links you text from People open on the same page. A request comes to you as a text; paste it into Today → Paste a request, add their photos, and the AI check suggests what to take. Choose when you are free for pickups.'),
+      h('p', null, 'Customers use this page to send you photos, their address and a pickup time, and to read and agree to your agreement. Status links you text from People open on the same page. A request shows up on Today with its photos. If someone texts you a request instead, use Paste a request. Choose when you are free for pickups.'),
       h('div', { class: 'tablewrap' }, grid),
       h('div', { class: 'fields', style: 'margin-top:12px' },
         h('div', { class: 'field' }, h('label', { htmlFor: 'p-ahead' }, 'How many days ahead they can pick'), ahead),
@@ -1509,6 +1573,13 @@ function buildTasks() {
   const group = (list, key) => { const m = new Map(); for (const x of list) { const k = key(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); } return [...m.values()]; };
   const names = (list, n) => list.slice(0, n || 4).map(i => (i.sku ? i.sku + '  ' : '') + (i.title || 'Item')).concat(list.length > (n || 4) ? ['and ' + (list.length - (n || 4)) + ' more'] : []);
 
+  for (const rq of S.requests) {
+    const b = rq.body || {}, r = parseRequest(String(b.text || '')), n = Array.isArray(b.photos) ? b.photos.length : 0;
+    const when = new Date(rq.created_at), sent = isNaN(when) ? '' : when.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    now.push({ tone: 'bad', verb: 'New request', title: (r.name || String(b.name || '') || 'Someone') + ' wants a pickup',
+      lines: [plural(r.items.length, 'item') + (n ? ', ' + plural(n, 'photo') : ''), r.pickupDate ? 'Asked for ' + fmt(r.pickupDate) + (r.pickupTime ? ', ' + r.pickupTime : '') : 'No pickup day chosen', sent && 'Sent ' + sent].filter(Boolean),
+      acts: [btn('Review', () => openIncoming(rq), 'primary'), btn('Dismiss', () => dismissRequest(rq), 'quiet')] });
+  }
   for (const it of items.filter(i => i.status === 'sold' && !i.shipped))
     now.push({ tone: 'bad', verb: 'Ship', title: it.title, lines: [(it.sku || '') + (it.location ? '  stored at ' + it.location : ''), 'Sold ' + fmt(it.soldDate) + ' for ' + usd(cents(it.soldPrice))], acts: [btn('Mark shipped', () => actShipped(it), 'primary small'), btn('Open', () => openSheet('item', it.id), 'small quiet')] });
 
@@ -1556,7 +1627,7 @@ function taskCard(k) {
 }
 function viewToday() {
   const items = allItems(), t = today();
-  if (!items.length && !S.consigners.size) return [
+  if (!items.length && !S.consigners.size && !S.requests.length) return [
     head('Start here', 'Nothing is saved yet. Start a new intake: the consigner and the items you agreed to take go in together on one form. Everything below follows your consignment agreement.',
       btn('New intake', () => openIntake(), 'primary'), btn('Paste a request', openPaste), btn('Try it with example data', loadExamples)),
     h('ol', { class: 'steps' },
@@ -1843,7 +1914,7 @@ function viewSignIn() {
     h('div', { class: 'dlg-foot' }, go));
   return [head('Sign in', 'CurbTracker is private. Sign in with the login you made in Supabase.'), form];
 }
-function clearState() { S.consigners = new Map(); S.items = new Map(); S.payouts = new Map(); S.settings = {}; whoami = ''; }
+function clearState() { S.requests = []; S.consigners = new Map(); S.items = new Map(); S.payouts = new Map(); S.settings = {}; whoami = ''; }
 async function signOut() {
   try { await sb.auth.signOut(); } catch (e) {}
   clearState(); login.err = ''; S.mode = 'signin'; closeSheet(); render();
@@ -1870,6 +1941,7 @@ async function refresh() {
   }
   S.consigners = m.consigners; S.items = m.items; S.payouts = m.payouts; S.settings = settings;
   lastLoad = Date.now(); queueRender();
+  loadRequests().catch(() => {});
 }
 let retryTimer = 0;
 async function start() {
@@ -1889,6 +1961,7 @@ async function start() {
     }
     await refresh();
     clearTimeout(slow); S.mode = 'cloud'; render();
+    loadRequests().catch(() => {}); tidyRequests();
   } catch (e) {
     clearTimeout(slow);
     if (e && (e.status === 401 || e.status === 403)) { login.err = 'Please sign in again.'; S.mode = 'signin'; render(); return; }
@@ -1915,6 +1988,7 @@ async function boot() {
   sb.auth.onAuthStateChange(ev => { if (ev === 'SIGNED_OUT' && S.mode !== 'signin') setTimeout(() => { clearState(); S.mode = 'signin'; render(); }, 0); });
   // pick up changes made on another device when you come back to the app
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.mode === 'cloud' && !pending && Date.now() - lastLoad > 20000) refresh().catch(() => {}); });
+  setInterval(() => { if (!document.hidden && S.mode === 'cloud') loadRequests().catch(() => {}); }, 60000);   // new requests show up within a minute
   let session = null;
   try { session = (await sb.auth.getSession()).data.session; } catch (e) {}
   if (!session) { S.mode = 'signin'; render(); return; }
