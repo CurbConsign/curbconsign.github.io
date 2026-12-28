@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F3F6EE">
+<meta name="theme-color" content="#F5F1E9">
 <meta name="format-detection" content="telephone=no">
-<title>Free Porch Pickup · CurbsideConsign</title>
-<meta name="apple-mobile-web-app-title" content="CurbsideConsign">
-<meta name="application-name" content="CurbsideConsign">
-<meta name="description" content="Sell your stuff without lifting a finger. Send photos, pick a day, leave it on the porch.">
+<title>Concierge Consign · Free porch pickup</title>
+<meta name="apple-mobile-web-app-title" content="Concierge Consign">
+<meta name="application-name" content="Concierge Consign">
+<meta name="description" content="Concierge Consign picks up eligible items from your porch and sells them on eBay. You receive 60% of what remains after eBay fees and shipping.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Free porch pickup · CurbsideConsign">
-<meta property="og:description" content="Snap a photo, pick a day, leave it on the porch. I sell it on eBay and you get paid.">
+<meta property="og:title" content="Concierge Consign · At-home resale">
+<meta property="og:description" content="Make room. We'll do the selling. Concierge Consign picks up eligible items from your porch and sells them on eBay.">
 <meta property="og:url" content="https://curbconsign.github.io/">
 <meta property="og:image" content="https://curbconsign.github.io/cover.png">
 <meta property="og:image:width" content="1200">
@@ -19,165 +19,187 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap">
+<link rel="preload" href="brand/fonts/Manrope_400Regular.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* Concierge Consign identity v1.0 (brand kit, Dec 27 2026): evergreen, ivory and charcoal; Playfair Display 400 headings, Manrope 400/700 for everything else.
+   One column, one task per screen, one evergreen button pinned at the bottom. */
+@font-face{font-family:"Playfair Display";src:url("brand/fonts/PlayfairDisplay_400Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Manrope";src:url("brand/fonts/Manrope_400Regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Manrope";src:url("brand/fonts/Manrope_700Bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
 :root{
-  /* One column, one task per screen, one green button pinned at the bottom.
-     Soft sage, white cards and a friendly serif: it should feel like a neighbor, not a work crew. Type stays large for older eyes. */
-  --bg:#F3F6EE; --card:#FFFFFF; --ink:#22332A; --muted:#4C5F53; --line:#D3DDD0;
-  --brand:#2F4A3A; --tint:#DDE8DC; --curb:#E9B949; --ok:#1F6B45; --ok-bg:#DCEFE2; --bad:#A3231A; --bad-bg:#F8DEDA;
-  --display:"Fraunces",Georgia,"Times New Roman",serif;
-  --stencil:"Fraunces",Georgia,"Times New Roman",serif;
-  --body:"Nunito Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --evergreen:#233F38; --ivory:#F5F1E9; --charcoal:#28312E; --sage:#B8C7B4; --stone:#D7D2C5; --clay:#B46A50; --hover:#182F29;
+  --bg:var(--ivory); --card:#FFFFFF; --ink:var(--charcoal); --muted:var(--charcoal); --line:var(--stone);
+  --brand:var(--evergreen); --tint:var(--sage); --ok:#245C46; --ok-bg:#FFFFFF; --bad:#9C3E33; --bad-bg:#FFFFFF;
+  --display:"Playfair Display",Georgia,serif;
+  --body:"Manrope",system-ui,Arial,sans-serif;
   color-scheme:light;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 var(--body)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--body)}
+h1,h2,h3{color:var(--brand);font-family:var(--display);font-weight:400}
+b,strong{font-weight:700}
+a{color:var(--brand);text-underline-offset:3px}
 h1,h2,h3,p{margin:0}
 button,input,textarea{font:inherit;color:inherit}
-:focus-visible{outline:3px solid #2457B8;outline-offset:3px}
+:focus-visible{outline:3px solid var(--evergreen);outline-offset:2px}
 .wrap{max-width:560px;margin:0 auto;padding:0 18px}
 
-header{background:var(--bg);border-bottom:1px solid var(--line);padding:calc(14px + env(safe-area-inset-top,0)) 0 12px}
+header{background:var(--bg);border-bottom:1px solid var(--line);padding:calc(12px + env(safe-area-inset-top,0)) 0 10px}
 header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.mark{font:700 21px/1.1 var(--display);letter-spacing:-.01em;background:none;border:0;padding:0;margin:0;color:var(--brand);text-align:left;cursor:pointer;display:flex;align-items:center;gap:9px}
-.mark svg{width:28px;height:28px;flex:none}
-.steps{font:700 13px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;color:var(--muted)}
+.mark{background:none;border:0;padding:0;margin:0;cursor:pointer;display:block;line-height:0;border-radius:6px}
+.mark img{width:188px;height:auto;display:block}
+.steps{font:700 12px/1.4 var(--body);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;}
 
 main{padding:22px 0 140px}
-.screen h1{font:700 33px/1.12 var(--display);letter-spacing:-.015em;text-wrap:balance}
-.lede{color:var(--muted);margin-top:8px}
+.screen h1{font:400 32px/1.16 var(--display);letter-spacing:-.015em;text-wrap:balance}
+.screen h1.hero{font-size:40px;line-height:1.1;letter-spacing:-.025em}
+.screen h2.sec{font:400 32px/1.16 var(--display);letter-spacing:-.015em;margin-top:40px;text-wrap:balance}
+.cap{font-size:14px;line-height:1.5;margin-top:10px}
+.lede{margin-top:12px;font-size:18px}
 .how{list-style:none;padding:0;margin:20px 0 0;display:flex;flex-direction:column;gap:12px}
-.how li{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;background:var(--card);border-radius:18px;padding:14px 16px}
-.how .n{width:44px;height:44px;border-radius:50%;background:var(--tint);color:var(--brand);display:grid;place-items:center;font:700 20px/1 var(--display)}
+.how li{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.how .n{width:40px;height:40px;border-radius:50%;background:var(--tint);color:var(--brand);display:grid;place-items:center;font:700 16px/1 var(--body)}
 .how b{display:block}
-.how span{color:var(--muted);font-size:16px}
-.terms{margin-top:16px;background:var(--card);border-radius:18px;padding:4px 16px}
-.terms summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px;display:flex;align-items:center}
-.terms ul{margin:0 0 12px;padding-left:20px;color:var(--muted);font-size:16px;display:flex;flex-direction:column;gap:6px}
+.how span{font-size:14px;line-height:1.5}
+.terms{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 16px}
+.terms summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px;display:flex;align-items:center}
+.terms ul{margin:0 0 12px;padding-left:20px;font-size:16px;display:flex;flex-direction:column;gap:6px}
 
-.item{background:var(--card);border-radius:18px;padding:16px;margin-top:16px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
 .item-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-.item-top h3{font:700 20px/1.1 var(--display)}
-.remove{background:none;border:0;color:var(--bad);font-size:16px;font-weight:600;text-decoration:underline;padding:8px 4px;cursor:pointer;min-height:44px}
+.item-top h3{font:400 25px/1.25 var(--display);letter-spacing:-.01em}
+.remove{background:none;border:0;color:var(--bad);font-size:16px;font-weight:700;text-decoration:underline;padding:8px 4px;cursor:pointer;min-height:44px}
 .pics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.pic{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#ddd}
+.pic{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:#ddd}
 .pic img{width:100%;height:100%;object-fit:cover;display:block}
 .pic button{position:absolute;top:4px;right:4px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:18px;line-height:1;cursor:pointer}
-.addpic{aspect-ratio:1;border:2px dashed var(--brand);border-radius:14px;background:#F8FBF4;color:var(--brand);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:600;font-size:16px;cursor:pointer;text-align:center;padding:6px}
+.addpic{aspect-ratio:1;border:2px dashed var(--brand);border-radius:8px;background:#fff;color:var(--brand);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:700;font-size:16px;cursor:pointer;text-align:center;padding:6px}
 .addpic svg{width:34px;height:34px}
-.addpic.big{aspect-ratio:auto;grid-column:1/-1;min-height:130px;font-size:19px}
+.addpic.big{aspect-ratio:auto;grid-column:1/-1;min-height:130px;font-size:16px}
 .vis{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 
-label.q,p.q{display:block;font-weight:600;margin:16px 0 6px}
-label.q small{font-weight:400;color:var(--muted)}
-input[type=text],input[type=tel],input[type=number],textarea{width:100%;border:2px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;min-height:54px;font-size:18px}
-input:focus,textarea:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 3px rgba(47,74,58,.22)}
+label.q,p.q{display:block;font-weight:700;margin:16px 0 6px}
+label.q small{font-weight:400;}
+input[type=text],input[type=tel],input[type=number],textarea{width:100%;border:1px solid var(--charcoal);background:#fff;border-radius:6px;padding:12px 14px;min-height:52px;font-size:16px}
+input:focus,textarea:focus{border-color:var(--brand);outline:3px solid var(--evergreen);outline-offset:2px}
 textarea{min-height:96px;resize:vertical}
 .money{position:relative}
-.money span{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.money span{position:absolute;left:14px;top:50%;transform:translateY(-50%);}
 .money input{padding-left:30px}
-.err{color:var(--bad);font-weight:600;margin-top:8px;font-size:16px}
+.err{color:var(--bad);font-weight:700;margin-top:8px;font-size:16px}
 .bad{border-color:var(--bad)!important}
-input.bad:focus{box-shadow:0 0 0 3px rgba(163,35,26,.35)}
+input.bad:focus{outline-color:var(--bad)}
 .money input.bad{color:var(--bad)}
 
 .topright{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-.reset{background:none;border:0;padding:4px 0;font:600 15px/1 var(--body);color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.need{margin-top:14px;font-weight:600;font-size:16px}
-.another{width:100%;margin-top:16px;min-height:58px;border:2px solid var(--brand);background:transparent;color:var(--brand);border-radius:29px;font-weight:700;font-size:18px;cursor:pointer}
-.tip{margin-top:16px;padding:14px 16px;background:var(--tint);border-radius:16px;font-size:16px;color:var(--ink)}
+.reset{background:none;border:0;padding:4px 0;font:700 15px/1 var(--body);color:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.need{margin-top:14px;font-weight:700;font-size:16px}
+.another{width:100%;margin-top:16px;min-height:52px;border:1px solid var(--brand);background:transparent;color:var(--brand);border-radius:8px;font:700 16px/1.35 var(--body);cursor:pointer}
+.another:hover{background:var(--sage)}
+.tip{margin-top:16px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:16px;color:var(--ink)}
 .tip b{color:var(--ink)}
 
 .days{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:4px}
-.day,.slot{border:2px solid var(--line);background:var(--card);border-radius:14px;padding:10px 6px;cursor:pointer;text-align:center;min-height:72px;display:flex;flex-direction:column;justify-content:center;gap:2px}
-.day .w{font-size:15px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
-.day .d{font:700 23px/1.1 var(--display)}
-.day .m{font-size:14px;color:var(--muted)}
+.day,.slot{border:1px solid var(--charcoal);background:var(--card);border-radius:8px;padding:10px 6px;cursor:pointer;text-align:center;min-height:72px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.day .w{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.day .d{font:700 22px/1.15 var(--body);letter-spacing:-.015em}
+.day .m{font-size:14px;}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:4px}
-.slot{min-height:64px;font-weight:600}
-.slot span{font-weight:400;font-size:15px;color:var(--muted)}
+.slot{min-height:64px;font-weight:700}
+.slot span{font-weight:400;font-size:14px;}
 .day[aria-pressed="true"],.slot[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
-.day[aria-pressed="true"] .w,.day[aria-pressed="true"] .m,.slot[aria-pressed="true"] span{color:#DDE8DC}
-.none{color:var(--muted);background:var(--card);border-radius:16px;padding:14px}
+.day[aria-pressed="true"] .w,.day[aria-pressed="true"] .m,.slot[aria-pressed="true"] span{color:var(--ivory)}
+.none{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 
-.summary{background:var(--card);border-radius:18px;padding:16px;margin-top:18px}
-.summary dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:17px}
-.summary dt{color:var(--muted)} .summary dd{margin:0;overflow-wrap:anywhere}
+.summary{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:18px}
+.summary dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:16px}
+.summary dt{} .summary dd{margin:0;overflow-wrap:anywhere}
 .summary .thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
 .summary .thumbs img{width:56px;height:56px;object-fit:cover;border-radius:8px}
-.edit{background:none;border:0;padding:0;font-size:16px;text-decoration:underline;color:var(--ink);cursor:pointer;font-weight:600;min-height:44px}
+.edit{background:none;border:0;padding:0;font-size:16px;text-decoration:underline;color:var(--ink);cursor:pointer;font-weight:700;min-height:44px}
 
 .send{margin-top:22px;display:flex;flex-direction:column;gap:14px}
-.sendstep{background:var(--card);border:2px solid transparent;border-radius:18px;padding:18px}
-.sendstep.on{border-color:var(--brand)}
+.sendstep{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.sendstep.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
 .sendstep.done{border-color:var(--ok);background:var(--ok-bg)}
-.sendstep h3{font:700 21px/1.15 var(--display);display:flex;gap:10px;align-items:center}
-.sendstep h3 .n{width:34px;height:34px;flex:none;border-radius:50%;background:var(--tint);color:var(--brand);display:grid;place-items:center;font:700 17px/1 var(--display)}
+.sendstep h3{font:400 25px/1.25 var(--display);letter-spacing:-.01em;display:flex;gap:10px;align-items:center}
+.sendstep h3 .n{width:34px;height:34px;flex:none;border-radius:50%;background:var(--tint);color:var(--brand);display:grid;place-items:center;font:700 15px/1 var(--body)}
 .sendstep.done h3 .n{background:var(--ok);color:#fff}
-.sendstep p{margin-top:8px;color:var(--muted);font-size:16px}
+.sendstep p{margin-top:8px;font-size:16px}
 .sendstep .btn{margin-top:12px}
-.small-link{background:none;border:0;padding:6px 0;margin-top:6px;font-size:15px;text-decoration:underline;color:var(--muted);cursor:pointer;min-height:40px}
+.small-link{background:none;border:0;padding:6px 0;margin-top:6px;font-size:14px;text-decoration:underline;cursor:pointer;min-height:40px}
 
-.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:60px;border-radius:30px;border:2px solid var(--brand);background:var(--brand);color:#fff;font:700 19px/1 var(--body);cursor:pointer;text-decoration:none}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;padding:12px 20px;border-radius:8px;border:1px solid var(--brand);background:var(--brand);color:#fff;font:700 16px/1.35 var(--body);cursor:pointer;text-decoration:none;transition:background 200ms ease-out}
+.btn:hover{background:var(--hover);border-color:var(--hover)}
 .btn[disabled]{opacity:.6;cursor:default}
-.btn:active{transform:scale(.99)}
-.btn.ghost{background:var(--card);color:var(--brand)}
+.btn:active{background:var(--hover)}
+.btn.ghost{background:transparent;color:var(--brand)}
+.btn.ghost:hover{background:var(--sage);border-color:var(--brand)}
 .btn svg{width:26px;height:26px;flex:none}
 
-.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(243,246,238,.96);border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom,0));z-index:5;backdrop-filter:blur(6px)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(245,241,233,.97);border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom,0));z-index:5;backdrop-filter:blur(6px)}
 .bar .wrap{display:flex;gap:10px}
-.bar .back{flex:0 0 96px;min-height:60px;border-radius:30px;border:2px solid var(--line);background:var(--card);font-weight:700;font-size:17px;cursor:pointer}
+.bar .back{flex:0 0 96px;min-height:56px;border-radius:8px;border:1px solid var(--brand);background:transparent;color:var(--brand);font:700 16px/1.35 var(--body);cursor:pointer}
 
 .done-card{text-align:center;padding:26px 8px}
-.done-card .big{font:700 56px/1 var(--display);color:var(--ok)}
-.agr{background:var(--card);border-radius:18px;padding:6px 18px 18px;margin-top:18px}
-.agr h3{font:700 20px/1.15 var(--display);margin-top:20px}
-.agr p{margin-top:6px;font-size:17px}
+.done-card .big{font:700 48px/1 var(--body);color:var(--ok)}
+.agr{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 18px 18px;margin-top:18px}
+.agr h3{font:400 25px/1.25 var(--display);letter-spacing:-.01em;margin-top:22px}
+.agr p{margin-top:6px;font-size:16px}
 .agr .pick{margin-top:10px;display:grid;gap:8px}
 .agr .slot{text-align:left;padding:10px 14px;min-height:58px}
 .agr .payrow{grid-template-columns:repeat(3,1fr)}
 .agr .payrow .slot{text-align:center;padding:10px 4px}
-.agree{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;margin-top:18px;background:var(--card);border:2px solid var(--brand);border-radius:18px;padding:16px;cursor:pointer;font-weight:700}
+.agree{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;margin-top:18px;background:var(--card);border:1px solid var(--brand);box-shadow:0 0 0 1px var(--brand);border-radius:12px;padding:16px;cursor:pointer;font-weight:700}
 .agree input{width:30px;height:30px;margin:0;accent-color:var(--brand)}
-.agree small{display:block;font-weight:400;color:var(--muted);font-size:15px;margin-top:2px}
-.st-item{background:var(--card);border-radius:18px;padding:16px;margin-top:10px}
+.agree small{display:block;font-weight:400;font-size:14px;margin-top:2px}
+.st-item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:10px}
 .st-item .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .st-item b{overflow-wrap:anywhere}
-.st-item .tag{font:600 13px/1 ui-monospace,Menlo,Consolas,monospace;color:var(--muted);white-space:nowrap}
-.st-item p{margin-top:6px;color:var(--muted);font-size:16px}
-.st-item a{color:var(--ink);font-weight:600}
-.take{background:var(--card);border-radius:18px;padding:6px 18px 16px;margin-top:16px;font-size:17px}
-.take h2{font:700 21px/1.15 var(--display);margin:16px 0 6px}
+.st-item .tag{font:400 14px/1.5 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap}
+.st-item p{margin-top:6px;font-size:16px}
+.st-item a{color:var(--ink);font-weight:700}
+.take{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 18px 16px;margin-top:16px;font-size:16px}
+.take h2{font:400 25px/1.25 var(--display);letter-spacing:-.01em;margin:16px 0 6px}
 .take p{margin:8px 0 0}
 .take ul{margin:8px 0 0;padding-left:22px}
 .take li{margin-top:4px}
 .take ul.no{list-style:none;padding-left:0}
 .take ul.no li{padding-left:22px;position:relative}
-.take ul.no li::before{content:"✕";position:absolute;left:0;color:var(--bad);font-weight:700}
-details .take{padding:0 0 12px;margin-top:0;background:none}
-.mine{background:var(--tint);border-radius:18px;padding:16px;margin:0 0 18px;font-size:17px}
+.take ul.no li::before{content:"✕";position:absolute;left:0;color:var(--charcoal);font-weight:700}
+details .take{padding:0 0 12px;margin-top:0;background:none;border:0}
+.mine{background:var(--tint);color:var(--evergreen);border-radius:12px;padding:16px;margin:0 0 18px;font-size:16px}
 .mine p{margin:0 0 12px}
-.mine .btn.ghost{background:var(--card)}
+.mine .btn.ghost{background:var(--ivory)}
+.mine label{color:var(--evergreen)}
 .mine{margin-top:16px}
 .done-card .mine{margin:18px 0 0}
-.st-group{font:700 21px/1.1 var(--display);margin-top:26px;display:flex;gap:8px;align-items:baseline}
-.st-group span{font:600 15px/1 var(--body);color:var(--muted);letter-spacing:0}
+.st-group{font:400 25px/1.25 var(--display);letter-spacing:-.01em;margin-top:28px;display:flex;gap:8px;align-items:baseline}
+.st-group span{font:700 14px/1 var(--body);color:var(--charcoal);letter-spacing:0}
 .st-group.ok{color:var(--ok)}
-.summary dd b{font-weight:600}
-.foot{color:var(--muted);font-size:15px;text-align:center;margin-top:28px;display:flex;flex-direction:column;gap:6px}
-.foot a{color:var(--ink);font-weight:600}
-#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;font-size:16px;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;text-align:center}
+.summary dd b{font-weight:700}
+.foot{font-size:14px;line-height:1.5;text-align:center;margin-top:28px;display:flex;flex-direction:column;gap:6px}
+.foot a{color:var(--brand);font-weight:700}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--evergreen);color:#fff;padding:12px 18px;border-radius:8px;font-size:16px;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;text-align:center}
 #toast.show{opacity:1}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.proof{margin-top:40px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:24px 0}
+.proof h2{font:400 25px/1.25 var(--display);letter-spacing:-.01em}
+.proof dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 0}
+.proof dd{margin:0;font:700 28px/1.15 var(--body);letter-spacing:-.015em;font-variant-numeric:tabular-nums;color:var(--evergreen)}
+.proof dt{font-size:14px;line-height:1.4;margin-top:4px}
+.proof div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+.pay{width:100%;border-collapse:collapse;margin-top:12px;font-size:16px;font-variant-numeric:tabular-nums}
+.pay td{padding:8px 0;border-bottom:1px solid var(--line)}
+.pay td:last-child{text-align:right;white-space:nowrap}
+.pay tr:last-child td{border-bottom:0;font-weight:700;color:var(--evergreen)}
+.plain{margin:14px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<header><div class="wrap"><button class="mark" id="home" type="button" aria-label="CurbsideConsign, back to the start"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M4 14 15 5l11 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 13v11h16V13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="12" y="17" width="6" height="7" rx="1" fill="#E9B949"/></svg>Curbside Consign</button><div class="topright"><div class="steps" id="stepLabel"></div><button class="reset" id="reset" type="button" hidden>Start over</button></div></div></header>
+<header><div class="wrap"><button class="mark" id="home" type="button" aria-label="Concierge Consign, back to the start"><img src="brand/logos/cc-compact-evergreen.svg" width="188" height="58" alt="Concierge Consign"></button><div class="topright"><div class="steps" id="stepLabel"></div><button class="reset" id="reset" type="button" hidden>Start over</button></div></div></header>
 <main><div class="wrap" id="app"></div></main>
 <div class="bar" id="bar"><div class="wrap"><button class="back" id="back" type="button">Back</button><button class="btn" id="next" type="button">Start</button></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -188,7 +210,7 @@ details .take{padding:0 0 12px;margin-top:0;background:none}
 
 /* ---------- the business: change these in one place ---------- */
 const BIZ = {
-  name: 'CurbsideConsign',
+  name: 'Concierge Consign', ebay: 'curbsideconsign',
   phone: '9842701567',            // where requests are texted
   phoneShow: '(984) 270-1567',
   share: 60,                      // consigner's percent
@@ -318,7 +340,7 @@ function render() {
   $('#reset').hidden = !!statusView || !(S.items.length || S.address || S.name || S.phone);
   if (statusView) {
     $('#stepLabel').textContent = 'Your items';
-    back.hidden = true; $('#bar').hidden = false; next.textContent = 'Sell more stuff';
+    back.hidden = true; $('#bar').hidden = false; next.textContent = 'Request another pickup';
     app.replaceChildren(...statusScreen(statusView));
     return;
   }
@@ -331,37 +353,56 @@ function render() {
 }
 
 function welcome() {
+  const ex = (33 * BIZ.share / 100).toFixed(2);
   return [h('section', { class: 'screen' },
     myReq ? checkCard() : null,
-    h('h1', null, 'Sell your stuff without lifting a finger'),
-    h('p', { class: 'lede' }, 'I pick it up from your porch and sell it on eBay. You get ' + BIZ.share + '% of the sale after eBay\'s fees and shipping come out.'),
-    h('p', { class: 'lede', style: 'font-size:16px' }, 'Example: it sells for $50, eBay fees and shipping take $17, so $33 is left and you get $' + (33 * BIZ.share / 100).toFixed(2) + '.'),
-    h('ol', { class: 'how' },
-      li('1', 'Show me what you have', 'A photo or two of each thing. Takes about 2 minutes.'),
-      li('2', 'Pick a pickup day', 'You don\'t need to be home. Just leave it on the porch.'),
-      li('3', 'Read the short agreement', 'Two choices and a tick box. No printing.'),
-      li('4', 'I text you back', 'I\'ll let you know what I can take and confirm the day.')),
+    h('h1', { class: 'hero' }, 'Make room. We\'ll do the selling.'),
+    h('p', { class: 'lede' }, BIZ.name + ' picks up eligible items from your porch and sells them on eBay. You receive ' + BIZ.share + '% of what remains after eBay fees and shipping.'),
     S.items.length ? h('p', { class: 'tip' }, h('b', null, 'Welcome back. '), 'Your request is saved right where you left it.') : null,
-    myReq ? null : checkCard(),
+    h('div', { class: 'proof' },
+      h('h2', null, 'An experienced seller. A simpler way to sell.'),
+      h('dl', null,
+        h('div', null, h('dt', null, 'items sold'), h('dd', null, '166')),
+        h('div', null, h('dt', null, 'positive eBay buyer feedback'), h('dd', null, '99.2%')),
+        h('div', null, h('dt', null, 'in 2026 sales'), h('dd', null, '$19K+'))),
+      h('p', { class: 'cap' }, 'Sales and eBay buyer feedback for our seller account, ' + BIZ.ebay + ', as of Dec. 27, 2026. Past sales and ratings are not a guarantee of future results. ',
+        h('a', { href: 'https://www.ebay.com/fdbk/feedback_profile/' + BIZ.ebay, target: '_blank', rel: 'noopener noreferrer' }, 'See our eBay feedback'), '.')),
+    h('h2', { class: 'sec', id: 'how' }, 'How it works'),
+    h('ol', { class: 'how' },
+      li('1', 'Show us what you have', 'A photo or two of each item. Takes about 2 minutes.'),
+      li('2', 'Pick a pickup day', 'You don\'t need to be home. Leave your items on the porch.'),
+      li('3', 'Read the short agreement', 'Two choices and a tick box. No printing.'),
+      li('4', 'We text you back', 'We\'ll let you know what we can take and confirm the day.')),
+    h('p', { class: 'cap' }, 'A request is not a confirmed pickup until we text you.'),
     takeList(),
-    h('details', { class: 'terms' }, h('summary', null, 'How you get paid'),
-      h('ul', null,
-        h('li', null, 'You get ' + BIZ.share + '% of the sale after eBay fees and shipping. I pay for boxes and packing.'),
-        h('li', null, 'I pay every two weeks, by Venmo or Zelle, once the buyer\'s return window has passed. The first payment is usually 5–6 weeks after pickup.'),
-        h('li', null, 'If something hasn\'t sold after 90 days, I\'ll text you. You can take it back, or I\'ll donate it.'),
-        h('li', null, 'The agreement is short. You read it and agree at the end of this form.'))),
+    h('p', { class: 'tip' }, h('b', null, 'Pickup minimum: '), BIZ.minItems + ' items or more, worth about $' + BIZ.minTotal + ' together.'),
+    h('h2', { class: 'sec', id: 'paid' }, 'How you get paid'),
+    h('p', { class: 'lede' }, 'You receive ' + BIZ.share + '% of what remains after eBay fees and shipping. We pay for boxes and packing.'),
+    h('table', { class: 'pay' },
+      h('caption', { class: 'vis' }, 'Example payout'),
+      h('tbody', null,
+        h('tr', null, h('td', null, 'An item sells on eBay for'), h('td', null, '$50.00')),
+        h('tr', null, h('td', null, 'eBay fees and shipping, in this example'), h('td', null, '−$17.00')),
+        h('tr', null, h('td', null, 'What remains'), h('td', null, '$33.00')),
+        h('tr', null, h('td', null, 'Your ' + BIZ.share + '% share'), h('td', null, '$' + ex)))),
+    h('p', { class: 'cap' }, 'The $17 is only an example. Fees and shipping are different for every item.'),
+    h('ul', { class: 'plain' },
+      h('li', null, 'We pay every two weeks, by Venmo or Zelle, once the buyer\'s return window has passed. The first payment is usually 5–6 weeks after pickup.'),
+      h('li', null, 'If an item hasn\'t sold after ' + BIZ.unsoldDays + ' days, we\'ll text you. You can take it back, or we\'ll donate it.'),
+      h('li', null, 'The agreement is short. You read it and agree at the end of this form.')),
+    myReq ? null : checkCard(),
     null)];
 }
 function takeList() {
   return h('div', { class: 'take' },
-    h('h2', null, 'What I take'),
-    h('p', null, 'Each thing has to:'),
+    h('h2', null, 'What we take'),
+    h('p', null, 'Each item should:'),
     h('ul', null,
-      h('li', null, 'Sell for about ', h('b', null, '$' + BIZ.minValue + ' or more')),
+      h('li', null, 'Be expected to sell for about ', h('b', null, '$' + BIZ.minValue + ' or more')),
       h('li', null, 'Weigh ', h('b', null, 'under ' + BIZ.maxLb + ' lb')),
       h('li', null, 'Fit in a box about ', h('b', null, BIZ.maxBox), ', roughly the size of a microwave')),
     h('p', null, h('b', null, 'Good examples: '), 'electronics, small appliances, tools, toys and LEGO, sports gear, collectibles, brand-name clothes and shoes.'),
-    h('h2', null, 'What I don\'t take'),
+    h('h2', null, 'What we don\'t take'),
     h('ul', { class: 'no' },
       h('li', null, 'Furniture, or anything too big or heavy to ship'),
       h('li', null, 'Anything broken or missing parts'),
@@ -369,7 +410,7 @@ function takeList() {
       h('li', null, 'Recalled items'),
       h('li', null, 'Weapons or alcohol'),
       h('li', null, 'Opened makeup or food')),
-    h('p', null, 'Not sure about something? Add it anyway and I\'ll tell you.'));
+    h('p', null, 'Not sure about an item? Add it for review. We\'ll let you know.'));
 }
 function li(n, b, s) { return h('li', null, h('span', { class: 'n', 'aria-hidden': 'true' }, n), h('div', null, h('b', null, b), h('span', null, s))); }
 
@@ -377,15 +418,15 @@ function stuff() {
   if (!S.items.length) S.items.push({ id: newId(), title: '', worth: '', photos: [] });
   return [h('section', { class: 'screen' },
     h('h1', null, 'What do you want to sell?'),
-    h('p', { class: 'lede' }, 'Add a photo of each thing and say what it is. Add a note if there\'s anything I should know.'),
+    h('p', { class: 'lede' }, 'Add a photo of each item and say what it is. Add a note if there\'s anything we should know.'),
     S.items.map((it, i) => itemCard(it, i)),
     h('button', { class: 'another', type: 'button', on: { click: () => { S.items.push({ id: newId(), title: '', worth: '', photos: [] }); save(); render(); const cards = document.querySelectorAll('.item'); cards[cards.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); } } }, '+ Add another item'),
-    h('details', { class: 'terms' }, h('summary', null, 'What I take and don\'t take'), takeList()),
-    h('p', { class: 'tip' }, h('b', null, 'Each thing has to: '), 'sell for $' + BIZ.minValue + ' or more, weigh under ' + BIZ.maxLb + ' lb, and fit in a box about ' + BIZ.maxBox + '.'),
+    h('details', { class: 'terms' }, h('summary', null, 'What we take and don\'t take'), takeList()),
+    h('p', { class: 'tip' }, h('b', null, 'Each item should: '), 'sell for $' + BIZ.minValue + ' or more, weigh under ' + BIZ.maxLb + ' lb, and fit in a box about ' + BIZ.maxBox + '.'),
     h('p', { class: 'need', id: 'minNote', role: 'status' }, minNote()),
     h('p', { class: 'err', id: 'stuffErr', role: 'alert' }))];
 }
-const LOW_MSG = 'I only take things that should sell for $' + BIZ.minValue + ' or more';
+const LOW_MSG = 'We only take things that should sell for $' + BIZ.minValue + ' or more';
 function minNote() {
   const its = realItems(), n = its.length;
   if (n < BIZ.minItems) return 'A pickup needs ' + BIZ.minItems + ' items or more, worth about $' + BIZ.minTotal + ' together. You have ' + n + ' so far.';
@@ -408,7 +449,7 @@ function itemCard(it, i) {
     h('label', { class: 'q', for: 'w-' + it.id }, 'What do you think it would sell for? ', h('small', null, '(optional)')),
     h('div', { class: 'money' }, h('span', { 'aria-hidden': 'true' }, '$'), h('input', { type: 'number', id: 'w-' + it.id, value: it.worth, inputmode: 'decimal', min: '0', step: '1', placeholder: 'Not sure', class: tooLow(it.worth) ? 'bad' : '', 'aria-describedby': 'we-' + it.id, on: { input: e => { it.worth = e.target.value; save(); const low = tooLow(it.worth); e.target.classList.toggle('bad', low); $('#we-' + it.id).textContent = low ? LOW_MSG : ''; } } })),
     h('p', { class: 'err', id: 'we-' + it.id, role: 'alert' }, tooLow(it.worth) ? LOW_MSG : ''),
-    h('label', { class: 'q', for: 'n-' + it.id }, 'Anything I should know? ', h('small', null, '(optional)')),
+    h('label', { class: 'q', for: 'n-' + it.id }, 'Anything we should know? ', h('small', null, '(optional)')),
     h('textarea', { id: 'n-' + it.id, rows: 2, value: it.note || '', placeholder: 'Small chip on the lid. Works great. Comes with the box.', on: { input: e => { it.note = e.target.value; save(); } } }));
 }
 async function addPhotos(it, files) {
@@ -443,17 +484,17 @@ function where() {
     h('p', { class: 'q', id: 'daylabel' }, 'Pick a day'),
     days.length ? h('div', { class: 'days', role: 'group', 'aria-labelledby': 'daylabel' }, days.map(d => h('button', { type: 'button', class: 'day', 'aria-pressed': String(S.date === d.id), on: { click: () => { S.date = d.id; S.slot = -1; save(); render(); setTimeout(() => { const s = $('.slots'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 30); } } },
       h('span', { class: 'w' }, d.d.toLocaleDateString('en-US', { weekday: 'short' })), h('span', { class: 'd' }, d.d.getDate()), h('span', { class: 'm' }, d.d.toLocaleDateString('en-US', { month: 'short' })))))
-      : h('p', { class: 'none' }, 'No pickup days are open right now. Send your request anyway and I\'ll text you a day.'),
+      : h('p', { class: 'none' }, 'No pickup days are open right now. Send your request anyway and we\'ll text you a day.'),
     day ? [h('p', { class: 'q', id: 'slotlabel' }, 'About what time?'),
       h('div', { class: 'slots', role: 'group', 'aria-labelledby': 'slotlabel' }, slots.map(x => h('button', { type: 'button', class: 'slot', 'aria-pressed': String(S.slot === x.k), on: { click: () => { S.slot = x.k; save(); render(); } } }, x.w[0], h('span', null, x.w[1]))))] : null,
-    h('p', { class: 'tip' }, h('b', null, 'You don\'t need to be home. '), 'Put everything out a little before the time you pick. I\'ll text you when it\'s picked up.'),
+    h('p', { class: 'tip' }, h('b', null, 'You don\'t need to be home. '), 'Put everything out a little before the time you pick. We\'ll text you when it\'s picked up.'),
     h('p', { class: 'err', id: 'whereErr', role: 'alert' }, staleDay ? 'The pickup day you chose is no longer open. Please pick a new one.' : ''))];
 }
 
 function you() {
   return [h('section', { class: 'screen' },
     h('h1', null, 'Who are you?'),
-    h('p', { class: 'lede' }, 'So I know who to text back.'),
+    h('p', { class: 'lede' }, 'So we know who to text back.'),
     h('label', { class: 'q', for: 'name' }, 'Your name'),
     h('input', { type: 'text', id: 'name', autocomplete: 'name', autocapitalize: 'words', value: S.name, enterkeyhint: 'next', on: { input: e => { S.name = e.target.value; e.target.classList.remove('bad'); save(); } } }),
     h('label', { class: 'q', for: 'phone' }, 'Your cell number'),
@@ -467,36 +508,36 @@ const payName = k => (PAYS.find(p => p[0] === k) || ['', ''])[1];
 function terms() {
   const pickBtn = (key, val, label, sub) => h('button', { type: 'button', class: 'slot', 'aria-pressed': String(S[key] === val), on: { click: () => { S[key] = val; save(); const y = window.scrollY; render(); window.scrollTo(0, y); } } }, label, sub ? h('span', null, sub) : null);
   const sec = (t, ...kids) => [h('h3', null, t), kids];
-  const handleLabel = { venmo: 'Your Venmo username', zelle: 'Phone or email you use for Zelle', other: 'How should I pay you?' }[S.pay];
+  const handleLabel = { venmo: 'Your Venmo username', zelle: 'Phone or email you use for Zelle', other: 'How should we pay you?' }[S.pay];
   return [h('section', { class: 'screen' },
     h('h1', null, 'The agreement'),
-    h('p', { class: 'lede' }, 'This is between me (' + BIZ.name + ') and you. Read it, make two choices, and tick the box at the bottom.'),
+    h('p', { class: 'lede' }, 'This is between ' + BIZ.name + ' (“we”) and you. Read it, make two choices, and tick the box at the bottom.'),
     h('div', { class: 'agr' },
-      sec('1. What I\'ll take',
-        h('p', null, 'Send me photos of your stuff and I\'ll let you know what I can take. I only take things I think will sell for $' + BIZ.minValue + ' or more, and that\'s my call. Each item has to fit in a box about ' + BIZ.maxBox + ' and weigh under ' + BIZ.maxLb + ' lbs. Pickups need at least ' + BIZ.minItems + ' items worth about $' + BIZ.minTotal + ' total in expected sales.'),
-        h('p', null, h('b', null, 'Porch pickup: '), 'you don\'t have to be home. Leave everything on your porch at a time we agree on, and I\'ll grab it.')),
+      sec('1. What we\'ll take',
+        h('p', null, 'Send us photos of your items and we\'ll let you know what we can take. We only take things we think will sell for $' + BIZ.minValue + ' or more, and that\'s our call. Each item has to fit in a box about ' + BIZ.maxBox + ' and weigh under ' + BIZ.maxLb + ' lbs. Pickups need at least ' + BIZ.minItems + ' items worth about $' + BIZ.minTotal + ' total in expected sales.'),
+        h('p', null, h('b', null, 'Porch pickup: '), 'you don\'t have to be home. Leave everything on your porch at a time we agree on, and we\'ll grab it.')),
       sec('2. Selling it',
-        h('p', null, 'I list everything on eBay and set the prices. I handle the photos, buyer questions, packing and shipping. You don\'t have to do anything.'),
-        h('p', { id: 'auctionlabel' }, 'If something doesn\'t sell, I may switch it to an auction so it sells faster, which can mean a lower price. Pick one:'),
+        h('p', null, 'We list everything on eBay and set the prices. We handle the photos, buyer questions, packing and shipping. You don\'t have to do anything.'),
+        h('p', { id: 'auctionlabel' }, 'If something doesn\'t sell, we may switch it to an auction so it sells faster, which can mean a lower price. Pick one:'),
         h('div', { class: 'pick', role: 'group', 'aria-labelledby': 'auctionlabel' },
           pickBtn('auction', 'ask', 'Ask me first.', 'Text me before auctioning anything.'),
           pickBtn('auction', 'auto', 'No need to ask.', BIZ.name + ' picks the starting price.'))),
       sec('3. The split',
-        h('p', null, 'When something sells, I take out eBay\'s fees and the shipping cost. ', h('b', null, 'Whatever\'s left, you get ' + BIZ.share + '% and I keep ' + (100 - BIZ.share) + '%.'), ' I pay for the boxes and packing stuff.')),
+        h('p', null, 'When something sells, we take out eBay\'s fees and the shipping cost. ', h('b', null, 'Whatever\'s left, you get ' + BIZ.share + '% and we keep ' + (100 - BIZ.share) + '%.'), ' We pay for the boxes and packing materials.')),
       sec('4. Getting paid',
-        h('p', null, 'I pay you every two weeks for anything that sold and is past the buyer\'s return window. Between selling, the return window and the payout schedule, expect your first payment ', h('b', null, '5–6 weeks after pickup at the earliest'), '. You\'ll get a list of what sold and for how much.'),
+        h('p', null, 'We pay you every two weeks for anything that sold and is past the buyer\'s return window. Between selling, the return window and the payout schedule, expect your first payment ', h('b', null, '5–6 weeks after pickup at the earliest'), '. You\'ll get a list of what sold and for how much.'),
         h('p', { id: 'paylabel' }, 'How you want to get paid:'),
         h('div', { class: 'pick payrow', role: 'group', 'aria-labelledby': 'paylabel' }, PAYS.map(p => pickBtn('pay', p[0], p[1]))),
         handleLabel ? [h('label', { class: 'q', for: 'payHandle' }, handleLabel + ' ', S.pay === 'other' ? null : h('small', null, '(optional, you can text it later)')),
           h('input', { type: 'text', id: 'payHandle', value: S.payHandle, autocomplete: 'off', autocapitalize: 'off', on: { input: e => { S.payHandle = e.target.value; e.target.classList.remove('bad'); save(); } } })] : null),
       sec('5. Returns',
-        h('p', null, 'If a buyer sends something back, you get paid for it once it sells again. If it comes back broken, I\'ll let you know, and you can either pick it up or I can try to sell it again as damaged. I\'ll reach out to the buyer and try to sort out any issues, but accidents happen.')),
+        h('p', null, 'If a buyer sends something back, you get paid for it once it sells again. If it comes back broken, we\'ll let you know, and you can either pick it up or we can try to sell it again as damaged. We\'ll reach out to the buyer and try to sort out any issues, but accidents happen.')),
       sec('6. Unsold items',
-        h('p', null, 'If something hasn\'t sold ' + BIZ.unsoldDays + ' days after pickup, I\'ll text you. You can pick it up, or I\'ll donate it. If I don\'t hear back within ' + BIZ.replyDays + ' days, I\'ll donate it. You can also take back any unsold item anytime with 3 days\' notice.')),
+        h('p', null, 'If something hasn\'t sold ' + BIZ.unsoldDays + ' days after pickup, we\'ll text you. You can pick it up, or we\'ll donate it. If we don\'t hear back within ' + BIZ.replyDays + ' days, we\'ll donate it. You can also take back any unsold item anytime with 3 days\' notice.')),
       sec('7. If something gets damaged',
-        h('p', null, 'I\'ll be careful with your stuff. If something gets damaged while it\'s in my possession, I\'ll pay you its fair value, based on what the same item most recently sold for on eBay. I\'m not on the hook for normal wear or for damage the shipping company causes. If eBay or the shipping company pays us back for something lost or broken, you get ' + BIZ.share + '% of that and I keep ' + (100 - BIZ.share) + '%.')),
+        h('p', null, 'We\'ll be careful with your items. If something gets damaged while it\'s in our possession, we\'ll pay you its fair value, based on what the same item most recently sold for on eBay. We\'re not on the hook for normal wear or for damage the shipping company causes. If eBay or the shipping company pays us back for something lost or broken, you get ' + BIZ.share + '% of that and we keep ' + (100 - BIZ.share) + '%.')),
       sec('Your stuff',
-        h('p', null, 'This covers the items I confirm by text.'))),
+        h('p', null, 'This covers the items we confirm by text.'))),
     h('label', { class: 'agree', for: 'agree' },
       h('input', { type: 'checkbox', id: 'agree', checked: !!S.agree, on: { change: e => { S.agree = e.target.checked; save(); $('#termsErr').textContent = ''; } } }),
       h('span', null, 'I\'ve read this and I agree.', h('small', null, (S.name.trim() || 'You') + ', ' + longDate(ymd(new Date()))))),
@@ -537,19 +578,19 @@ async function askLink() {
     if (ins.error) throw ins.error;
     try { localStorage.setItem('cc-ask-at', String(Date.now())); } catch (e) {}
     ask = { open: true, busy: false, done: fmtPhone(d), err: '' };
-  } catch (e) { ask.busy = false; ask.err = 'That didn\'t go through. Check your connection, or text me at ' + BIZ.phoneShow + '.'; }
+  } catch (e) { ask.busy = false; ask.err = 'That didn\'t go through. Check your connection, or text us at ' + BIZ.phoneShow + '.'; }
   render();
 }
 function checkCard() {
   if (myReq) return h('div', { class: 'mine' },
-    h('p', null, h('b', null, 'Already sent me stuff? '), 'See what I\'ve accepted and where each item stands.'),
+    h('p', null, h('b', null, 'Already sent us a request? '), 'See what we\'ve accepted and where each item stands.'),
     h('button', { class: 'btn', type: 'button', on: { click: openMine } }, 'Check my items'));
-  if (ask.done) return h('div', { class: 'mine' }, h('p', { style: 'margin:0' }, h('b', null, 'Got it. '), 'If ' + ask.done + ' is a number I have items for, I\'ll text your private link to it, usually within a day.'));
+  if (ask.done) return h('div', { class: 'mine' }, h('p', { style: 'margin:0' }, h('b', null, 'Got it. '), 'If ' + ask.done + ' is a number we have items for, we\'ll text your private link to it, usually within a day.'));
   if (!ask.open) return h('div', { class: 'mine' },
-    h('p', null, h('b', null, 'Already selling with me? '), 'See where your items stand.'),
+    h('p', null, h('b', null, 'Already selling with us? '), 'See where your items stand.'),
     h('button', { class: 'btn ghost', type: 'button', on: { click: () => { ask.open = true; render(); const el = $('#askPhone'); if (el) el.focus(); } } }, 'Check my items'));
   return h('div', { class: 'mine' },
-    h('p', null, h('b', null, 'Check my items. '), 'Enter the cell number you gave me. I\'ll text your private status link to that number, so only you can see your items.'),
+    h('p', null, h('b', null, 'Check my items. '), 'Enter the cell number you gave us. We\'ll text your private status link to that number, so only you can see your items.'),
     h('label', { for: 'askPhone', style: 'margin-top:0' }, 'Your cell number'),
     h('input', { id: 'askPhone', type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '(919) 555-0123', on: { input: e => e.stopPropagation(), keydown: e => { if (e.key === 'Enter') askLink(); } } }),
     h('p', { class: 'err', role: 'alert', style: 'margin:8px 0 0' }, ask.err),
@@ -583,42 +624,42 @@ function statusScreen(st) {
   if (st.loading) return [h('section', { class: 'screen' }, h('h1', null, 'Opening your items'))];
   const again = () => h('div', { class: 'send' }, h('button', { class: 'btn ghost', type: 'button', on: { click: () => openStatus(st.id, st.older) } }, 'Check again'));
   if (st.bad && st.live) return [h('section', { class: 'screen' },
-    h('h1', null, st.missing ? 'I couldn\'t find that request' : 'That didn\'t load'),
-    h('p', { class: 'lede' }, st.missing ? 'The link may be cut off, or the request is too old. Text me at ' + BIZ.phoneShow + ' and I\'ll send a fresh link.' : 'Check your connection and try again.'),
+    h('h1', null, st.missing ? 'We couldn\'t find that request' : 'That didn\'t load'),
+    h('p', { class: 'lede' }, st.missing ? 'The link may be cut off, or the request is too old. Text us at ' + BIZ.phoneShow + ' and we\'ll send a fresh link.' : 'Check your connection and try again.'),
     st.missing ? null : again(), foot())];
   if (st.pre) return [h('section', { class: 'screen' },
-    h('h1', null, st.pre === 'sent' ? 'I got your request' : 'I\'ve gone through your request'),
+    h('h1', null, st.pre === 'sent' ? 'We got your request' : 'We\'ve gone through your request'),
     h('p', { class: 'lede' }, st.pre === 'sent'
-      ? (st.at ? 'Sent ' + niceDay(st.at) + '. ' : '') + 'I haven\'t gone through it yet. I\'ll text you within a day about what I can take, and this page will show it too.'
-      : 'Check your texts for what I can take. Nothing is on your list here yet. If you didn\'t hear from me, text ' + BIZ.phoneShow + '.'),
+      ? (st.at ? 'Sent ' + niceDay(st.at) + '. ' : '') + 'We haven\'t gone through it yet. We\'ll text you within a day about what we can take, and this page will show it too.'
+      : 'Check your texts for what we can take. Nothing is on your list here yet. If you didn\'t hear from us, text ' + BIZ.phoneShow + '.'),
     h('div', { class: 'summary' }, h('dl', null,
       h('dt', null, 'Request'), h('dd', null, h('b', null, 'Received')),
-      h('dt', null, 'Accepted'), h('dd', null, st.pre === 'sent' ? 'Not yet. I\'m still looking.' : 'See my text'))),
+      h('dt', null, 'Accepted'), h('dd', null, st.pre === 'sent' ? 'Not yet. We\'re still looking.' : 'See our text'))),
     again(), foot())];
   if (st.gone) return [h('section', { class: 'screen' },
     h('h1', null, 'This request was closed'),
-    h('p', { class: 'lede' }, 'I\'m not picking anything up from it. If that\'s a surprise, text me at ' + BIZ.phoneShow + '.'), foot())];
+    h('p', { class: 'lede' }, 'We\'re not picking anything up from it. If that\'s a surprise, text us at ' + BIZ.phoneShow + '.'), foot())];
   if (st.bad) return [h('section', { class: 'screen' },
     h('h1', null, 'That status link didn\'t open'),
-    h('p', { class: 'lede' }, 'Part of the link may have been cut off. Text me at ' + BIZ.phoneShow + ' and I\'ll send a fresh one.'),
+    h('p', { class: 'lede' }, 'Part of the link may have been cut off. Text us at ' + BIZ.phoneShow + ' and we\'ll send a fresh one.'),
     foot())];
   const { day, num } = st, pctOf = v => (num(v) != null ? num(v) : (st.share != null ? st.share : BIZ.share));
   let paid = 0, coming = 0, withMe = 0, sold = 0;
   const cards = {};
   for (const it of st.items) {
     const a = it.a, lines = []; let g = it.k, link = null;
-    if (it.k === 'p' && a[2]) { g = 'q'; lines.push('I\'m still looking into this one. I\'ll text you once I know.'); }
+    if (it.k === 'p' && a[2]) { g = 'q'; lines.push('We\'re still looking into this one. We\'ll text you once we know.'); }
     else if (it.k === 'p') { lines.push('Accepted. Porch pickup' + (day(a[0]) ? ' ' + niceDay(a[0]) : '') + (a[1] ? ', ' + st.str(a[1], 30) : '') + '. Leave it out a little before. You don\'t need to be home.'); }
-    else if (it.k === 'h') { withMe++; lines.push((day(a[0]) ? 'Picked up ' + niceDay(a[0]) + '. ' : '') + 'I\'m getting it photographed and listed.'); }
+    else if (it.k === 'h') { withMe++; lines.push((day(a[0]) ? 'Picked up ' + niceDay(a[0]) + '. ' : '') + 'We\'re getting it photographed and listed.'); }
     else if (it.k === 'l') {
       withMe++;
       lines.push('Listed' + (num(a[1]) != null ? ' at ' + cash(num(a[1])) : '') + (a[2] ? ' as an auction' : '') + '.');
-      if (day(a[0])) { const by = plusDays(a[0], st.unsold); lines.push(st.asOf && by <= st.asOf ? 'It\'s been ' + st.unsold + ' days since pickup. I\'ll text you about taking it back or donating it.' : 'If it hasn\'t sold by ' + niceDay(by) + ', I\'ll text you.'); }
+      if (day(a[0])) { const by = plusDays(a[0], st.unsold); lines.push(st.asOf && by <= st.asOf ? 'It\'s been ' + st.unsold + ' days since pickup. We\'ll text you about taking it back or donating it.' : 'If it hasn\'t sold by ' + niceDay(by) + ', we\'ll text you.'); }
       if (/^\d{6,15}$/.test(String(a[3] || ''))) link = 'https://www.ebay.com/itm/' + a[3];
     }
     else if (it.k === 's') {
       sold++; const mine = num(a[1]); if (mine != null) coming += mine;
-      lines.push('Sold for ' + cash(num(a[0]) || 0) + '. ' + (mine != null ? 'Your ' + pctOf(a[4]) + '% after eBay fees and shipping: ' + cash(mine) + '.' : 'I\'ll have your exact share once the eBay fees and shipping cost are in.'));
+      lines.push('Sold for ' + cash(num(a[0]) || 0) + '. ' + (mine != null ? 'Your ' + pctOf(a[4]) + '% after eBay fees and shipping: ' + cash(mine) + '.' : 'We\'ll have your exact share once the eBay fees and shipping cost are in.'));
       lines.push('The buyer can still return it' + (day(a[2]) ? ' until about ' + niceDay(a[2]) : '') + '.' + (day(a[3]) ? ' Payday after that: ' + niceDay(a[3]) + '.' : ''));
     }
     else if (it.k === 'r') {
@@ -627,12 +668,12 @@ function statusScreen(st) {
       lines.push('It\'s past the return window, so it goes out on the next payday' + (day(a[2]) ? ', ' + niceDay(a[2]) : '') + '.');
     }
     else if (it.k === 'd') { sold++; const mine = num(a[1]) || 0; paid += mine; lines.push('Sold for ' + cash(num(a[0]) || 0) + '. Paid you ' + cash(mine) + (day(a[2]) ? ' on ' + niceDay(a[2]) : '') + '.'); }
-    else if (it.k === 'b') { withMe++; lines.push(a[0] ? 'The buyer sent it back and it came back damaged. Text me: do you want to pick it up, or should I sell it as-is?' : 'The buyer sent it back. I\'ll list it again, and you get paid once it sells again.'); }
+    else if (it.k === 'b') { withMe++; lines.push(a[0] ? 'The buyer sent it back and it came back damaged. Text us: do you want to pick it up, or should we sell it as-is?' : 'The buyer sent it back. We\'ll list it again, and you get paid once it sells again.'); }
     else if (it.k === 'g') { g = 'z'; lines.push('Given back to you' + (day(a[0]) ? ' on ' + niceDay(a[0]) : '') + '.'); }
     else if (it.k === 'o') { g = 'z'; lines.push('Donated' + (day(a[0]) ? ' on ' + niceDay(a[0]) : '') + '.'); }
     else if (it.k === 'x') {
       g = 'z'; const mine = num(a[0]) || 0; if (a[1]) paid += mine; else coming += mine;
-      lines.push((a[3] ? 'Lost or broken in shipping. Your share of what was paid back: ' : 'Damaged while I had it. Its fair value: ') + cash(mine) + '.' + (a[1] ? ' Paid' + (day(a[2]) ? ' on ' + niceDay(a[2]) : '') + '.' : ' It goes out on the next payday.'));
+      lines.push((a[3] ? 'Lost or broken in shipping. Your share of what was paid back: ' : 'Damaged while we had it. Its fair value: ') + cash(mine) + '.' + (a[1] ? ' Paid' + (day(a[2]) ? ' on ' + niceDay(a[2]) : '') + '.' : ' It goes out on the next payday.'));
     }
     else continue;
     (cards[g] = cards[g] || []).push(h('div', { class: 'st-item' },
@@ -642,17 +683,17 @@ function statusScreen(st) {
   }
   const total = st.items.length;
   const passed = st.passed && st.passed.length ? [h('h2', { class: 'st-group' }, 'Not taken', h('span', null, String(st.passed.length))),
-    st.passed.map(x => h('div', { class: 'st-item' }, h('div', { class: 'top' }, h('b', null, x.title)), h('p', null, 'I couldn\'t take this one' + (x.d ? ' (' + niceDay(x.d) + ')' : '') + '. Please keep it off the porch.')))] : null;
+    st.passed.map(x => h('div', { class: 'st-item' }, h('div', { class: 'top' }, h('b', null, x.title)), h('p', null, 'We couldn\'t take this one' + (x.d ? ' (' + niceDay(x.d) + ')' : '') + '. Please keep it off the porch.')))] : null;
   if (st.live && st.none && !total) return [h('section', { class: 'screen' },
-    h('h1', null, (st.name ? 'Hi ' + st.name + '. ' : '') + 'I couldn\'t take these.'),
-    h('p', { class: 'lede' }, 'Sorry, none of the items in this request are ones I can sell. Check your texts for more, or text me at ' + BIZ.phoneShow + '.'),
+    h('h1', null, (st.name ? 'Hi ' + st.name + '. ' : '') + 'We couldn\'t take these.'),
+    h('p', { class: 'lede' }, 'Sorry, none of the items in this request are ones we can sell. Check your texts for more, or text us at ' + BIZ.phoneShow + '.'),
     passed, foot())];
   return [h('section', { class: 'screen' },
-    h('h1', null, (st.name ? 'Hi ' + st.name + '. ' : '') + 'Here\'s your stuff.'),
-    h('p', { class: 'lede' }, st.live ? 'This page stays up to date' + (st.asOf ? ' (last updated ' + niceDay(st.asOf) + ')' : '') + '. Come back any time to check.' : (st.asOf ? 'As of ' + niceDay(st.asOf) + '. ' : '') + 'This shows how things stood when I texted you the link. Text me at ' + BIZ.phoneShow + ' for a fresh one.'),
-    st.newer ? h('p', { class: 'tip' }, h('b', null, 'Your newest request' + (st.newer !== 'x' ? ', sent ' + niceDay(st.newer) + ',' : '') + ' is received. '), 'I haven\'t gone through it yet. Below is everything from before.') : null,
+    h('h1', null, (st.name ? 'Hi ' + st.name + '. ' : '') + 'Here\'s where your items stand.'),
+    h('p', { class: 'lede' }, st.live ? 'This page stays up to date' + (st.asOf ? ' (last updated ' + niceDay(st.asOf) + ')' : '') + '. Come back any time to check.' : (st.asOf ? 'As of ' + niceDay(st.asOf) + '. ' : '') + 'This shows how things stood when we texted you the link. Text us at ' + BIZ.phoneShow + ' for a fresh one.'),
+    st.newer ? h('p', { class: 'tip' }, h('b', null, 'Your newest request' + (st.newer !== 'x' ? ', sent ' + niceDay(st.newer) + ',' : '') + ' is received. '), 'We haven\'t gone through it yet. Below is everything from before.') : null,
     h('div', { class: 'summary' }, h('dl', null,
-      h('dt', null, 'Items'), h('dd', null, total + (total === 1 ? ' item' : ' items') + (sold ? ', ' + sold + ' sold' : '') + (withMe ? ', ' + withMe + ' with me now' : '')),
+      h('dt', null, 'Items'), h('dd', null, total + (total === 1 ? ' item' : ' items') + (sold ? ', ' + sold + ' sold' : '') + (withMe ? ', ' + withMe + ' with us now' : '')),
       h('dt', null, 'Paid so far'), h('dd', null, h('b', null, cash(paid))),
       h('dt', null, 'Coming to you'), h('dd', null, h('b', null, cash(coming)), coming && st.payday ? ' (next payday ' + niceDay(st.payday) + ')' : ''))),
     total ? GROUPS.filter(g => cards[g[0]]).map(g => [h('h2', { class: 'st-group' + (g[0] === 'r' || g[0] === 'd' ? ' ok' : '') }, g[1], h('span', null, String(cards[g[0]].length))), cards[g[0]]])
@@ -660,13 +701,13 @@ function statusScreen(st) {
     passed,
     h('details', { class: 'terms' }, h('summary', null, 'How the money works'),
       h('ul', null,
-        h('li', null, 'You get ' + (st.share != null ? st.share : BIZ.share) + '% of what\'s left after eBay fees and shipping. I pay for boxes and packing.'),
-        h('li', null, 'I pay every two weeks, once the buyer\'s return window has passed.'),
+        h('li', null, 'You get ' + (st.share != null ? st.share : BIZ.share) + '% of what\'s left after eBay fees and shipping. We pay for boxes and packing.'),
+        h('li', null, 'We pay every two weeks, once the buyer\'s return window has passed.'),
         h('li', null, 'If a buyer sends something back, you get paid once it sells again.'),
-        h('li', null, 'If something hasn\'t sold after ' + st.unsold + ' days, I\'ll text you. You can take it back, or I\'ll donate it.'))),
+        h('li', null, 'If something hasn\'t sold after ' + st.unsold + ' days, we\'ll text you. You can take it back, or we\'ll donate it.'))),
     h('div', { class: 'foot' },
-      h('p', null, 'Questions? Text me at ', h('a', { href: 'sms:+1' + BIZ.phone }, BIZ.phoneShow), '.'),
-      h('p', null, st.live ? 'Only someone with your link can see this page, so keep the link to yourself.' : 'Nothing on this page is stored online. It all came inside the link I texted you, so keep that link to yourself.')))];
+      h('p', null, 'Questions? Text us at ', h('a', { href: 'sms:+1' + BIZ.phone }, BIZ.phoneShow), '.'),
+      h('p', null, st.live ? 'Only someone with your link can see this page, so keep the link to yourself.' : 'Nothing on this page is stored online. It all came inside the link we texted you, so keep that link to yourself.')))];
 }
 
 /* ---------- the message ---------- */
@@ -710,11 +751,11 @@ function sendScreen() {
   if (allDone) return [h('section', { class: 'screen done-card' },
     h('div', { class: 'big', 'aria-hidden': 'true' }, '✓'),
     h('h1', null, 'Thanks, ' + (S.name.trim().split(/\s+/)[0] || 'friend') + '!'),
-    h('p', { class: 'lede' }, 'I\'ll text you back within a day about what I can take and to confirm ' + (S.date ? day.replace(/, \d{4}$/, '') : 'a pickup day') + '.'),
+    h('p', { class: 'lede' }, 'We\'ll text you back within a day about what we can take and to confirm ' + (S.date ? day.replace(/, \d{4}$/, '') : 'a pickup day') + '.'),
     S.sent && S.photoFails ? h('p', { class: 'lede' }, h('b', null, S.photoFails + (S.photoFails === 1 ? ' photo' : ' photos') + ' didn\'t upload.'), ' Please text ' + (S.photoFails === 1 ? 'it' : 'them') + ' to ' + BIZ.phoneShow + '.') : null,
-    h('p', { class: 'lede' }, (S.sent ? 'Need to change something? ' : 'Didn\'t mean to send it yet? ') + 'Just text me at ' + BIZ.phoneShow + '.'),
+    h('p', { class: 'lede' }, (S.sent ? 'Need to change something? ' : 'Didn\'t mean to send it yet? ') + 'Just text us at ' + BIZ.phoneShow + '.'),
     S.sent && myReq ? h('div', { class: 'mine', style: 'text-align:left' },
-      h('p', null, h('b', null, 'See if I\'ve accepted your items. '), 'Your status page shows what I\'m taking and where each thing stands. Just come back to this page on this phone.'),
+      h('p', null, h('b', null, 'See if we\'ve accepted your items. '), 'Your status page shows what we\'re taking and where each item stands. Just come back to this page on this phone.'),
       h('button', { class: 'btn', type: 'button', on: { click: openMine } }, 'Check my status'),
       h('button', { class: 'small-link', type: 'button', style: 'margin-top:12px', on: { click: async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(statusLink(myReq.id)); b.textContent = 'Link copied. Paste it somewhere safe.'; } catch (x) { window.prompt('Copy your private status link:', statusLink(myReq.id)); } } } }, 'Copy my private status link (for another phone)')) : null,
     h('div', { class: 'send' }, h('button', { class: 'btn ghost', type: 'button', on: { click: startOver } }, 'Start a new request'),
@@ -734,7 +775,7 @@ function sendScreen() {
         h('a', { class: 'btn ghost', href: smsLink() }, icon(CHAT), 'Open Messages again'),
         copyLink)
     : h('div', { class: 'sendstep on' },
-        h('h3', null, h('span', { class: 'n' }, '1'), 'Text me your request'),
+        h('h3', null, h('span', { class: 'n' }, '1'), 'Text us your request'),
         h('p', null, 'Your Messages app opens with everything filled in. Just tap send.'),
         h('a', { class: 'btn', href: smsLink(), on: { click: () => { S.opened = true; save(); setTimeout(render, 800); } } }, icon(CHAT), 'Text your request'),
         copyLink);
@@ -743,7 +784,7 @@ function sendScreen() {
     h('h3', null, h('span', { class: 'n' }, S.sentPhotos ? '✓' : '2'), 'Send the photos'),
     canShareFiles()
       ? [h('p', null, 'Tap the button. In the row of people at the top, tap the chat with ' + BIZ.phoneShow + ' (the one you just started).'),
-         h('p', null, 'Don\'t see it? Tap Messages, then paste my number in the To box. It\'s copied for you when you tap the button.'),
+         h('p', null, 'Don\'t see it? Tap Messages, then paste our number in the To box. It\'s copied for you when you tap the button.'),
          h('button', { class: 'btn' + (S.sentText && !S.sentPhotos ? '' : ' ghost'), type: 'button', on: { click: sharePhotos } }, icon(PHOTOS), 'Send ' + n + (n === 1 ? ' photo' : ' photos')),
          h('button', { class: 'small-link', type: 'button', on: { click: () => { S.sentPhotos = true; save(); render(); } } }, 'I sent them another way')]
       : [h('p', null, 'This device can\'t send photos from here. Please text your ' + n + (n === 1 ? ' photo' : ' photos') + ' to ' + BIZ.phoneShow + ' from your phone.'),
@@ -765,7 +806,7 @@ function sendScreen() {
       ? [stepA, stepB, h('button', { class: 'small-link', type: 'button', on: { click: () => { S.byText = false; save(); render(); } } }, 'Send it straight from here instead')]
       : h('div', { class: 'sendstep on' },
           h('h3', null, 'Send your request'),
-          h('p', null, n ? 'Your request and ' + n + (n === 1 ? ' photo go' : ' photos go') + ' straight to me. On a slow connection it can take a minute.' : 'Your request goes straight to me.'),
+          h('p', null, n ? 'Your request and ' + n + (n === 1 ? ' photo go' : ' photos go') + ' straight to us. On a slow connection it can take a minute.' : 'Your request goes straight to us.'),
           h('button', { class: 'btn', id: 'sendnow', type: 'button', disabled: sending, on: { click: sendNow } }, sending ? 'Sending' : 'Send my request'),
           h('p', { class: 'lede', id: 'sendProg', role: 'status', style: 'font-size:16px;margin-top:10px' }, ''),
           h('p', { class: 'err', id: 'sendErr', role: 'alert' }, sendErr),
@@ -773,7 +814,7 @@ function sendScreen() {
     h('button', { class: 'another', type: 'button', on: { click: () => go(S.step - 1) } }, 'Back'),
     foot())];
 }
-/* ---------- sending straight to CurbsideConsign ---------- */
+/* ---------- sending straight to the business ---------- */
 let sending = false, sendErr = '', clientP = null;
 function loadClient() {
   return clientP || (clientP = new Promise((res, rej) => {
@@ -826,7 +867,7 @@ async function sendNow() {
   } catch (e) {
     sending = false;
     sendErr = /row-level security|42501/i.test((e && (e.message || '')) + (e && e.code || ''))
-      ? 'I can\'t take any more requests through this page today. Please send it by text instead.'
+      ? 'We can\'t take any more requests through this page today. Please send it by text instead.'
       : 'That didn\'t go through. Check your connection and try again, or send it by text.';
     render();
   }
@@ -834,7 +875,7 @@ async function sendNow() {
 
 function foot() {
   return h('div', { class: 'foot' },
-    h('p', null, 'Questions? Text me at ', h('a', { href: 'sms:+1' + BIZ.phone }, BIZ.phoneShow), '.'),
+    h('p', null, 'Questions? Text us at ', h('a', { href: 'sms:+1' + BIZ.phone }, BIZ.phoneShow), '.'),
     h('p', null, 'What you enter stays on your phone until you send it. Then it goes only to ' + BIZ.name + '.'));
 }
 async function sharePhotos() {
@@ -869,7 +910,7 @@ async function resetAll() {
 function check(step) {
   if (step === 'stuff') {
     const its = realItems(), err = $('#stuffErr');
-    if (!its.length) { err.textContent = 'Add a photo of at least one thing, or say what it is.'; return false; }
+    if (!its.length) { err.textContent = 'Add a photo of at least one item, or say what it is.'; return false; }
     const low = its.find(i => tooLow(i.worth));
     if (low) { err.textContent = LOW_MSG + '. Raise the amount, leave it blank, or remove that item.'; const el = $('#w-' + low.id); if (el) { el.classList.add('bad'); el.focus(); } return false; }
     S.items = S.items.filter(i => (i.title || '').trim() || i.photos.length || (i.note || '').trim()); save();
@@ -892,10 +933,10 @@ function check(step) {
   }
   if (step === 'terms') {
     const err = $('#termsErr');
-    if (!S.auction) { err.textContent = 'In part 2, pick what I should do before an auction.'; return false; }
+    if (!S.auction) { err.textContent = 'In part 2, pick what we should do before an auction.'; return false; }
     if (!S.pay) { err.textContent = 'In part 4, pick how you want to get paid.'; return false; }
-    if (S.pay === 'other' && !S.payHandle.trim()) { err.textContent = 'In part 4, tell me how you want to be paid.'; const el = $('#payHandle'); if (el) { el.classList.add('bad'); el.focus(); } return false; }
-    if (!S.agree) { err.textContent = 'Tick the box to agree, or text me at ' + BIZ.phoneShow + ' with questions.'; return false; }
+    if (S.pay === 'other' && !S.payHandle.trim()) { err.textContent = 'In part 4, tell us how you want to be paid.'; const el = $('#payHandle'); if (el) { el.classList.add('bad'); el.focus(); } return false; }
+    if (!S.agree) { err.textContent = 'Tick the box to agree, or text us at ' + BIZ.phoneShow + ' with questions.'; return false; }
     return true;
   }
   return true;
