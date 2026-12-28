@@ -214,7 +214,7 @@ const BIZ = {
   phone: '9842701567',            // where requests are texted
   phoneShow: '(984) 270-1567',
   share: 60,                      // consigner's percent
-  minValue: 20, maxLb: 20, maxBox: '18 × 14 × 12 inches',  minItems: 5, minTotal: 150,
+  minValue: 20, maxLb: 20, maxBox: '18 × 14 × 12 inches',  minItems: 3, minTotal: 150,
   unsoldDays: 90, replyDays: 14,  // from the agreement: text at 90 days, donate after 14 more with no reply
   // pickup times; the link the tracker makes can change them (#t=, #ahead=, #x=)
   windows: [['Morning', '9am–12pm'], ['Midday', '12–3pm'], ['Afternoon', '3–6pm'], ['Evening', '6–8pm']],
@@ -426,7 +426,7 @@ function stuff() {
     h('p', { class: 'err', id: 'stuffErr', role: 'alert' }))];
 }
 const LOW_MSG = 'We only take things that should sell for $' + BIZ.minValue + ' or more';
-/* a pickup needs 5 items or more, worth about $150 together; every item needs a price guess so the total can be checked */
+/* a pickup needs 3 items or more, worth about $150 together; every item needs a price guess so the total can be checked */
 function minState() {
   const its = realItems(), n = its.length;
   const blank = its.filter(i => !(Number(i.worth) > 0));
