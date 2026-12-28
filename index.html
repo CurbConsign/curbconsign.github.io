@@ -426,12 +426,19 @@ function stuff() {
     h('p', { class: 'err', id: 'stuffErr', role: 'alert' }))];
 }
 const LOW_MSG = 'We only take things that should sell for $' + BIZ.minValue + ' or more';
-function minNote() {
+/* a pickup needs 5 items or more, worth about $150 together; every item needs a price guess so the total can be checked */
+function minState() {
   const its = realItems(), n = its.length;
-  if (n < BIZ.minItems) return 'A pickup needs ' + BIZ.minItems + ' items or more, worth about $' + BIZ.minTotal + ' together. You have ' + n + ' so far.';
-  const vals = its.map(i => Number(i.worth));
-  if (vals.every(v => v > 0)) { const t = vals.reduce((a, v) => a + v, 0); if (t < BIZ.minTotal) return 'Your items add up to about $' + Math.round(t) + '. A pickup needs about $' + BIZ.minTotal + ' together.'; }
-  return '';
+  const blank = its.filter(i => !(Number(i.worth) > 0));
+  const total = its.reduce((a, i) => a + (Number(i.worth) > 0 ? Number(i.worth) : 0), 0);
+  return { n, blank, total, ok: n >= BIZ.minItems && !blank.length && total >= BIZ.minTotal };
+}
+function minNote() {
+  const m = minState();
+  if (m.n < BIZ.minItems) return 'A pickup needs ' + BIZ.minItems + ' items or more, worth about $' + BIZ.minTotal + ' together. You have ' + m.n + ' so far.';
+  if (m.blank.length) return 'Add your best guess of the selling price for ' + (m.blank.length === 1 ? '1 more item' : m.blank.length + ' more items') + ', so we can total them.';
+  if (m.total < BIZ.minTotal) return 'Your items add up to about $' + Math.round(m.total) + '. A pickup needs about $' + BIZ.minTotal + ' together.';
+  return 'You have ' + m.n + ' items worth about $' + Math.round(m.total) + ' together. That meets the pickup minimum.';
 }
 const tooLow = v => String(v == null ? '' : v).trim() !== '' && Number(v) < BIZ.minValue;
 function itemCard(it, i) {
@@ -445,8 +452,8 @@ function itemCard(it, i) {
     input, pics,
     h('label', { class: 'q', for: 't-' + it.id }, 'What is it?'),
     h('input', { type: 'text', id: 't-' + it.id, value: it.title, placeholder: 'For example: KitchenAid mixer, red', autocomplete: 'off', enterkeyhint: 'next', on: { input: e => { it.title = e.target.value; e.target.classList.remove('bad'); save(); } } }),
-    h('label', { class: 'q', for: 'w-' + it.id }, 'What do you think it would sell for? ', h('small', null, '(optional)')),
-    h('div', { class: 'money' }, h('span', { 'aria-hidden': 'true' }, '$'), h('input', { type: 'number', id: 'w-' + it.id, value: it.worth, inputmode: 'decimal', min: '0', step: '1', placeholder: 'Not sure', class: tooLow(it.worth) ? 'bad' : '', 'aria-describedby': 'we-' + it.id, on: { input: e => { it.worth = e.target.value; save(); const low = tooLow(it.worth); e.target.classList.toggle('bad', low); $('#we-' + it.id).textContent = low ? LOW_MSG : ''; } } })),
+    h('label', { class: 'q', for: 'w-' + it.id }, 'What do you think it would sell for? ', h('small', null, '(your best guess)')),
+    h('div', { class: 'money' }, h('span', { 'aria-hidden': 'true' }, '$'), h('input', { type: 'number', id: 'w-' + it.id, value: it.worth, inputmode: 'decimal', min: '0', step: '1', placeholder: 'Best guess', class: tooLow(it.worth) ? 'bad' : '', 'aria-describedby': 'we-' + it.id, on: { input: e => { it.worth = e.target.value; save(); const low = tooLow(it.worth); e.target.classList.toggle('bad', low); $('#we-' + it.id).textContent = low ? LOW_MSG : ''; } } })),
     h('p', { class: 'err', id: 'we-' + it.id, role: 'alert' }, tooLow(it.worth) ? LOW_MSG : ''),
     h('label', { class: 'q', for: 'n-' + it.id }, 'Anything we should know? ', h('small', null, '(optional)')),
     h('textarea', { id: 'n-' + it.id, rows: 2, value: it.note || '', placeholder: 'Small chip on the lid. Works great. Comes with the box.', on: { input: e => { it.note = e.target.value; save(); } } }));
@@ -742,6 +749,7 @@ let filesReady = null;
 const canShareFiles = () => !!(navigator.canShare && navigator.share);
 
 function sendScreen() {
+  if (!S.sent && !S.sentText && !minState().ok) { S.step = STEPS.indexOf('stuff'); save(); setTimeout(() => { render(); const e = $('#stuffErr'); if (e) e.textContent = minNote(); }, 0); return [h('section', { class: 'screen' })]; }
   const its = realItems(), n = photoCount(), day = S.date ? longDate(S.date) : 'You\'ll suggest a day', w = BIZ.windows[S.slot];
   filesReady = allFiles();
   const thumbs = h('div', { class: 'thumbs' });
@@ -840,6 +848,7 @@ async function shrink(blob) {
 }
 async function sendNow() {
   if (sending) return;
+  if (!minState().ok) { S.step = STEPS.indexOf('stuff'); save(); render(); window.scrollTo(0, 0); const e = $('#stuffErr'); if (e) e.textContent = minNote(); return; }
   sending = true; sendErr = ''; render();
   const say = t => { const el = $('#sendProg'); if (el) el.textContent = t; };
   try {
@@ -911,7 +920,11 @@ function check(step) {
     const its = realItems(), err = $('#stuffErr');
     if (!its.length) { err.textContent = 'Add a photo of at least one item, or say what it is.'; return false; }
     const low = its.find(i => tooLow(i.worth));
-    if (low) { err.textContent = LOW_MSG + '. Raise the amount, leave it blank, or remove that item.'; const el = $('#w-' + low.id); if (el) { el.classList.add('bad'); el.focus(); } return false; }
+    if (low) { err.textContent = LOW_MSG + '. Raise the amount or remove that item.'; const el = $('#w-' + low.id); if (el) { el.classList.add('bad'); el.focus(); } return false; }
+    const m = minState();
+    if (m.n < BIZ.minItems) { err.textContent = 'A pickup needs ' + BIZ.minItems + ' items or more. You have ' + m.n + '. Add ' + (BIZ.minItems - m.n) + ' more to continue.'; return false; }
+    if (m.blank.length) { err.textContent = 'Add your best guess of the selling price for each item.'; const el = $('#w-' + m.blank[0].id); if (el) { el.classList.add('bad'); el.focus(); } return false; }
+    if (m.total < BIZ.minTotal) { err.textContent = 'Your items add up to about $' + Math.round(m.total) + '. A pickup needs about $' + BIZ.minTotal + ' together. Add another item to continue.'; return false; }
     S.items = S.items.filter(i => (i.title || '').trim() || i.photos.length || (i.note || '').trim()); save();
     return true;
   }
