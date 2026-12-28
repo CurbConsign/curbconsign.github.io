@@ -186,7 +186,7 @@ details .take{padding:0 0 12px;margin-top:0;background:none;border:0}
 #toast.show{opacity:1}
 .proof{margin-top:40px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:24px 0}
 .proof h2{font:400 25px/1.25 var(--display);letter-spacing:-.01em}
-.proof dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 0}
+.proof dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 0}
 .proof dd{margin:0;font:700 28px/1.15 var(--body);letter-spacing:-.015em;font-variant-numeric:tabular-nums;color:var(--evergreen)}
 .proof dt{font-size:14px;line-height:1.4;margin-top:4px}
 .proof div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
@@ -363,9 +363,8 @@ function welcome() {
       h('h2', null, 'An experienced seller. A simpler way to sell.'),
       h('dl', null,
         h('div', null, h('dt', null, 'items sold'), h('dd', null, '166')),
-        h('div', null, h('dt', null, 'positive eBay buyer feedback'), h('dd', null, '99.2%')),
-        h('div', null, h('dt', null, 'in 2026 sales'), h('dd', null, '$19K+'))),
-      h('p', { class: 'cap' }, 'Sales and eBay buyer feedback for our seller account, ' + BIZ.ebay + ', as of Dec. 27, 2026. Past sales and ratings are not a guarantee of future results. ',
+        h('div', null, h('dt', null, 'positive eBay buyer feedback'), h('dd', null, '99.2%'))),
+      h('p', { class: 'cap' }, 'Items sold and eBay buyer feedback for our seller account, ' + BIZ.ebay + ', as of Dec. 27, 2026. Past results and ratings are not a guarantee of future results. ',
         h('a', { href: 'https://www.ebay.com/fdbk/feedback_profile/' + BIZ.ebay, target: '_blank', rel: 'noopener noreferrer' }, 'See our eBay feedback'), '.')),
     h('h2', { class: 'sec', id: 'how' }, 'How it works'),
     h('ol', { class: 'how' },
