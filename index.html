@@ -195,6 +195,16 @@ details .take{padding:0 0 12px;margin-top:0;background:none;border:0}
 .pay td:last-child{text-align:right;white-space:nowrap}
 .pay tr:last-child td{border-bottom:0;font-weight:700;color:var(--evergreen)}
 .plain{margin:14px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
+.cmp{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:15px;line-height:1.4}
+.cmp th,.cmp td{padding:12px 10px;text-align:left;vertical-align:top;border-top:1px solid var(--line);font-weight:400}
+.cmp thead th{border-top:0;font:700 12px/1.4 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--brand);vertical-align:bottom}
+.cmp thead th:nth-child(1){width:33%} .cmp thead th:nth-child(2){width:28%}
+.cmp tbody th{font-weight:700;overflow-wrap:break-word}
+.cmp .amt{display:block;font:700 20px/1.15 var(--body);letter-spacing:-.015em;font-variant-numeric:tabular-nums;color:var(--evergreen);white-space:nowrap}
+.cmp b{font-weight:700}
+.cmp small{display:block;font-size:13px;line-height:1.4;margin-top:3px}
+.cmp tr.us th,.cmp tr.us td{background:var(--tint)}
+@media (max-width:359px){.cmp{font-size:14px} .cmp th,.cmp td{padding:10px 7px} .cmp .amt{font-size:18px} .cmp small{font-size:12.5px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -389,8 +399,35 @@ function welcome() {
       h('li', null, 'We pay every two weeks, by Venmo or Zelle, once the buyer\'s return window has passed. The first payment is usually 5–6 weeks after pickup.'),
       h('li', null, 'If an item hasn\'t sold after ' + BIZ.unsoldDays + ' days, we\'ll text you. You can take it back, or we\'ll donate it.'),
       h('li', null, 'The agreement is short. You read it and agree at the end of this form.')),
+    compare(),
     myReq ? null : checkCard(),
     null)];
+}
+/* The comparison uses the payout example above: a $50 sale that costs about $10 to ship.
+   Fees as published in December 2026: eBay 13.6% + $0.40 in most categories, Mercari 10%, Poshmark 20% on sales of $15 or more
+   (its buyer pays shipping), Facebook Marketplace nothing for local pickup. Consignment stores usually pay the owner 40-60%.
+   The times are estimates. Check the fees again before changing a number here. */
+function compare() {
+  const rows = [
+    ['us', BIZ.name, '$' + (33 * BIZ.share / 100).toFixed(2), BIZ.share + '% after fees and shipping', 'About 10 minutes', 'For your whole pickup. Take photos, leave your items on the porch.'],
+    ['', 'Consign\u00ADment store', '$20–30', 'Stores usually pay 40–60%', '1–2 hours', 'Drive your items there, and go back for what doesn\'t sell.'],
+    ['', 'eBay, on your own', '$33', 'After about $7 in fees and $10 shipping', '45 minutes or more per item', 'Photos, listing, buyer questions, packing, post office.'],
+    ['', 'Mercari', '$35', 'After a 10% fee and $10 shipping', '45 minutes or more per item', 'The same work as eBay.'],
+    ['', 'Poshmark', '$40', 'After a 20% fee. The buyer pays shipping.', '45 minutes or more per item', 'The same work. Mostly clothing.'],
+    ['', 'Facebook Market\u00ADplace, local pickup', '$50', 'No fee, if you get your asking price', '30 minutes or more per item', 'Messages, haggling, no-shows, meeting the buyer in person.']
+  ];
+  return [
+    h('h2', { class: 'sec', id: 'compare' }, 'How it compares'),
+    h('p', { class: 'lede' }, 'What you keep when a $50 item sells, and how much of your time it takes.'),
+    h('table', { class: 'cmp' },
+      h('caption', { class: 'vis' }, 'Ways to sell a $50 item: what you keep and the time it takes'),
+      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Way to sell'), h('th', { scope: 'col' }, 'You keep'), h('th', { scope: 'col' }, 'Your time'))),
+      h('tbody', null, rows.map(r => h('tr', { class: r[0] || null },
+        h('th', { scope: 'row' }, r[1]),
+        h('td', null, h('span', { class: 'amt' }, r[2]), h('small', null, r[3])),
+        h('td', null, h('b', null, r[4]), h('small', null, r[5])))))),
+    h('p', { class: 'tip' }, 'Selling an item yourself keeps more of the sale price, if you have the time for it. We are for when you don\'t: about ten minutes, and you never leave the house.'),
+    h('p', { class: 'cap' }, 'Example only: one $50 item that costs about $10 to ship, the same example as above. Marketplace fees are the published rates for most categories as of December 2026; they change, and some categories differ. Consignment store payouts vary by store. The times are our estimates for someone who doesn\'t sell online often. Your results will differ.')];
 }
 function takeList() {
   return h('div', { class: 'take' },
