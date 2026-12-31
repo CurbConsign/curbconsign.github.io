@@ -214,7 +214,7 @@ const BIZ = {
   phone: '9842701567',            // where requests are texted
   phoneShow: '(984) 270-1567',
   share: 60,                      // consigner's percent
-  minValue: 20, maxLb: 20, maxBox: '18 × 14 × 12 inches',  minItems: 3, minTotal: 150,
+  minValue: 20, maxLb: 20, maxBox: '18 × 14 × 12 inches',
   unsoldDays: 90, replyDays: 14,  // from the agreement: text at 90 days, donate after 14 more with no reply
   // pickup times; the link the tracker makes can change them (#t=, #ahead=, #x=)
   windows: [['Morning', '9am–12pm'], ['Midday', '12–3pm'], ['Afternoon', '3–6pm'], ['Evening', '6–8pm']],
@@ -374,7 +374,6 @@ function welcome() {
       li('4', 'We text you back', 'We\'ll let you know what we can take and confirm the day.')),
     h('p', { class: 'cap' }, 'A request is not a confirmed pickup until we text you.'),
     takeList(),
-    h('p', { class: 'tip' }, h('b', null, 'Pickup minimum: '), BIZ.minItems + ' items or more, worth about $' + BIZ.minTotal + ' together.'),
     h('h2', { class: 'sec', id: 'paid' }, 'How you get paid'),
     h('p', { class: 'lede' }, 'You receive ' + BIZ.share + '% of what remains after eBay fees and shipping. We pay for boxes and packing.'),
     h('table', { class: 'pay' },
@@ -432,24 +431,9 @@ function stuff() {
     h('button', { class: 'another', type: 'button', on: { click: () => { S.items.push({ id: newId(), title: '', worth: '', photos: [] }); save(); render(); const cards = document.querySelectorAll('.item'); cards[cards.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); } } }, '+ Add another item'),
     h('details', { class: 'terms' }, h('summary', null, 'What we take and don\'t take'), takeList()),
     h('p', { class: 'tip' }, h('b', null, 'Each item should: '), 'sell for $' + BIZ.minValue + ' or more, weigh under ' + BIZ.maxLb + ' lb, and fit in a box about ' + BIZ.maxBox + '.'),
-    h('p', { class: 'need', id: 'minNote', role: 'status' }, minNote()),
     h('p', { class: 'err', id: 'stuffErr', role: 'alert' }))];
 }
 const LOW_MSG = 'We only take things that should sell for $' + BIZ.minValue + ' or more';
-/* a pickup needs 3 items or more, worth about $150 together; every item needs a price guess so the total can be checked */
-function minState() {
-  const its = realItems(), n = its.length;
-  const blank = its.filter(i => !(Number(i.worth) > 0));
-  const total = its.reduce((a, i) => a + (Number(i.worth) > 0 ? Number(i.worth) : 0), 0);
-  return { n, blank, total, ok: n >= BIZ.minItems && !blank.length && total >= BIZ.minTotal };
-}
-function minNote() {
-  const m = minState();
-  if (m.n < BIZ.minItems) return 'A pickup needs ' + BIZ.minItems + ' items or more, worth about $' + BIZ.minTotal + ' together. You have ' + m.n + ' so far.';
-  if (m.blank.length) return 'Add your best guess of the selling price for ' + (m.blank.length === 1 ? '1 more item' : m.blank.length + ' more items') + ', so we can total them.';
-  if (m.total < BIZ.minTotal) return 'Your items add up to about $' + Math.round(m.total) + '. A pickup needs about $' + BIZ.minTotal + ' together.';
-  return 'You have ' + m.n + ' items worth about $' + Math.round(m.total) + ' together. That meets the pickup minimum.';
-}
 const tooLow = v => String(v == null ? '' : v).trim() !== '' && Number(v) < BIZ.minValue;
 function itemCard(it, i) {
   const fileId = 'file-' + it.id;
@@ -462,8 +446,8 @@ function itemCard(it, i) {
     input, pics,
     h('label', { class: 'q', for: 't-' + it.id }, 'What is it?'),
     h('input', { type: 'text', id: 't-' + it.id, value: it.title, placeholder: 'For example: KitchenAid mixer, red', autocomplete: 'off', enterkeyhint: 'next', on: { input: e => { it.title = e.target.value; e.target.classList.remove('bad'); save(); } } }),
-    h('label', { class: 'q', for: 'w-' + it.id }, 'What do you think it would sell for? ', h('small', null, '(your best guess)')),
-    h('div', { class: 'money' }, h('span', { 'aria-hidden': 'true' }, '$'), h('input', { type: 'number', id: 'w-' + it.id, value: it.worth, inputmode: 'decimal', min: '0', step: '1', placeholder: 'Best guess', class: tooLow(it.worth) ? 'bad' : '', 'aria-describedby': 'we-' + it.id, on: { input: e => { it.worth = e.target.value; save(); const low = tooLow(it.worth); e.target.classList.toggle('bad', low); $('#we-' + it.id).textContent = low ? LOW_MSG : ''; } } })),
+    h('label', { class: 'q', for: 'w-' + it.id }, 'What do you think it would sell for? ', h('small', null, '(optional)')),
+    h('div', { class: 'money' }, h('span', { 'aria-hidden': 'true' }, '$'), h('input', { type: 'number', id: 'w-' + it.id, value: it.worth, inputmode: 'decimal', min: '0', step: '1', placeholder: 'Not sure', class: tooLow(it.worth) ? 'bad' : '', 'aria-describedby': 'we-' + it.id, on: { input: e => { it.worth = e.target.value; save(); const low = tooLow(it.worth); e.target.classList.toggle('bad', low); $('#we-' + it.id).textContent = low ? LOW_MSG : ''; } } })),
     h('p', { class: 'err', id: 'we-' + it.id, role: 'alert' }, tooLow(it.worth) ? LOW_MSG : ''),
     h('label', { class: 'q', for: 'n-' + it.id }, 'Anything we should know? ', h('small', null, '(optional)')),
     h('textarea', { id: 'n-' + it.id, rows: 2, value: it.note || '', placeholder: 'Small chip on the lid. Works great. Comes with the box.', on: { input: e => { it.note = e.target.value; save(); } } }));
@@ -530,7 +514,7 @@ function terms() {
     h('p', { class: 'lede' }, 'This is between ' + BIZ.name + ' (“we”) and you. Read it, make two choices, and tick the box at the bottom.'),
     h('div', { class: 'agr' },
       sec('1. What we\'ll take',
-        h('p', null, 'Send us photos of your items and we\'ll let you know what we can take. We only take things we think will sell for $' + BIZ.minValue + ' or more, and that\'s our call. Each item has to fit in a box about ' + BIZ.maxBox + ' and weigh under ' + BIZ.maxLb + ' lbs. Pickups need at least ' + BIZ.minItems + ' items worth about $' + BIZ.minTotal + ' total in expected sales.'),
+        h('p', null, 'Send us photos of your items and we\'ll let you know what we can take. We only take things we think will sell for $' + BIZ.minValue + ' or more, and that\'s our call. Each item has to fit in a box about ' + BIZ.maxBox + ' and weigh under ' + BIZ.maxLb + ' lbs.'),
         h('p', null, h('b', null, 'Porch pickup: '), 'you don\'t have to be home. Leave everything on your porch at a time we agree on, and we\'ll grab it.')),
       sec('2. Selling it',
         h('p', null, 'We list everything on eBay and set the prices. We handle the photos, buyer questions, packing and shipping. You don\'t have to do anything.'),
@@ -759,7 +743,6 @@ let filesReady = null;
 const canShareFiles = () => !!(navigator.canShare && navigator.share);
 
 function sendScreen() {
-  if (!S.sent && !S.sentText && !minState().ok) { S.step = STEPS.indexOf('stuff'); save(); setTimeout(() => { render(); const e = $('#stuffErr'); if (e) e.textContent = minNote(); }, 0); return [h('section', { class: 'screen' })]; }
   const its = realItems(), n = photoCount(), day = S.date ? longDate(S.date) : 'You\'ll suggest a day', w = BIZ.windows[S.slot];
   filesReady = allFiles();
   const thumbs = h('div', { class: 'thumbs' });
@@ -858,7 +841,6 @@ async function shrink(blob) {
 }
 async function sendNow() {
   if (sending) return;
-  if (!minState().ok) { S.step = STEPS.indexOf('stuff'); save(); render(); window.scrollTo(0, 0); const e = $('#stuffErr'); if (e) e.textContent = minNote(); return; }
   sending = true; sendErr = ''; render();
   const say = t => { const el = $('#sendProg'); if (el) el.textContent = t; };
   try {
@@ -930,11 +912,7 @@ function check(step) {
     const its = realItems(), err = $('#stuffErr');
     if (!its.length) { err.textContent = 'Add a photo of at least one item, or say what it is.'; return false; }
     const low = its.find(i => tooLow(i.worth));
-    if (low) { err.textContent = LOW_MSG + '. Raise the amount or remove that item.'; const el = $('#w-' + low.id); if (el) { el.classList.add('bad'); el.focus(); } return false; }
-    const m = minState();
-    if (m.n < BIZ.minItems) { err.textContent = 'A pickup needs ' + BIZ.minItems + ' items or more. You have ' + m.n + '. Add ' + (BIZ.minItems - m.n) + ' more to continue.'; return false; }
-    if (m.blank.length) { err.textContent = 'Add your best guess of the selling price for each item.'; const el = $('#w-' + m.blank[0].id); if (el) { el.classList.add('bad'); el.focus(); } return false; }
-    if (m.total < BIZ.minTotal) { err.textContent = 'Your items add up to about $' + Math.round(m.total) + '. A pickup needs about $' + BIZ.minTotal + ' together. Add another item to continue.'; return false; }
+    if (low) { err.textContent = LOW_MSG + '. Raise the amount, leave it blank, or remove that item.'; const el = $('#w-' + low.id); if (el) { el.classList.add('bad'); el.focus(); } return false; }
     S.items = S.items.filter(i => (i.title || '').trim() || i.photos.length || (i.note || '').trim()); save();
     return true;
   }
@@ -970,7 +948,7 @@ $('#next').addEventListener('click', () => {
 $('#back').addEventListener('click', () => go(S.step - 1));
 /* anything changed after the request was opened or sent has to be sent again */
 function unsend() { if (S.opened || S.sentText || S.sentPhotos || S.sent) { S.opened = false; S.sentText = false; S.sentPhotos = false; S.sent = false; save(); } }
-$('#app').addEventListener('input', () => { unsend(); const el = $('#minNote'); if (el) el.textContent = minNote(); });
+$('#app').addEventListener('input', () => { unsend(); });
 $('#app').addEventListener('click', e => { if (e.target.closest('.day')) staleDay = false; if (e.target.closest('.day,.slot,.remove,.pic button')) unsend(); }, true);
 $('#reset').addEventListener('click', resetAll);
 $('#home').addEventListener('click', () => { statusView = null; go(0); });

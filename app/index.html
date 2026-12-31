@@ -301,8 +301,8 @@ const DEFAULTS = {
   unsoldDays: 90,     // text the consigner after this many days unsold
   replyDays: 14,      // no reply after this many days: donate
   minValue: 20,       // each item should sell for at least this
-  minItems: 3,        // pickup minimum, items
-  minTotal: 150,      // pickup minimum, expected sales
+  minItems: 0,        // pickup minimum, items
+  minTotal: 0,      // pickup minimum, expected sales
   payAnchor: '2026-01-02' // a payday; paydays repeat every 14 days from it
 };
 const CONDITIONS = ['New', 'Like new', 'Good', 'Fair', 'For parts'];
@@ -680,8 +680,8 @@ function openIntake(pre) {
   const recount = () => {
     const list = readRows(), sumC = sum(list, r => cents(r.expected)), isNew = sel.value === 'new' && !madeId;
     newBox.hidden = !isNew;
-    const short = list.length < cfg('minItems') || sumC < cfg('minTotal') * 100;
-    total.textContent = list.length ? plural(list.length, 'item') + ', about ' + usd(sumC) + ' expected.' + (short ? ' Under your pickup minimum of ' + cfg('minItems') + ' items and $' + cfg('minTotal') + '.' : ' Meets your pickup minimum.') : 'Each item should be worth $' + cfg('minValue') + ' or more, fit a 24 × 18 × 18 in box and weigh under 30 lb.';
+    const hasMin = Number(cfg('minItems')) > 0 || Number(cfg('minTotal')) > 0, short = hasMin && (list.length < cfg('minItems') || sumC < cfg('minTotal') * 100);
+    total.textContent = list.length ? plural(list.length, 'item') + ', about ' + usd(sumC) + ' expected.' + (short ? ' Under your pickup minimum of ' + cfg('minItems') + ' items and $' + cfg('minTotal') + '.' : hasMin ? ' Meets your pickup minimum.' : '') : 'Each item should be worth $' + cfg('minValue') + ' or more, fit an 18 × 14 × 12 in box and weigh under 20 lb.';
     submit.textContent = (isNew ? 'Save consigner' + (list.length ? ' and ' : '') : 'Save ') + (list.length ? plural(list.length, 'item') : (isNew ? '' : 'items'));
   };
   const addRow = () => {
@@ -1200,7 +1200,7 @@ function openRequestReview(r) {
     const total = sum(take, x => cents(x.expected)), keep = take.length + maybe.length;
     tally.textContent = 'Taking ' + take.length + (maybe.length ? ', looking up ' + maybe.length : '') + (pass.length ? ', passing on ' + pass.length : '') + '.' +
       (total ? ' About ' + usd(total) + ' expected from the ones you are taking.' : '') +
-      (keep && keep < cfg('minItems') ? ' Under your ' + cfg('minItems') + '-item pickup minimum.' : '');
+      (keep && Number(cfg('minItems')) > 0 && keep < cfg('minItems') ? ' Under your ' + cfg('minItems') + '-item pickup minimum.' : '');
   }
   function rowCard(row, k) {
     const a = row.ai, s = row.src;
@@ -1672,7 +1672,7 @@ function buildTasks() {
 
   for (const g of group(items.filter(i => i.status === 'pending'), i => i.consignerId + '|' + (i.pickupDate || ''))) {
     const c = who(g[0]) || { name: 'No consigner' }, d = g[0].pickupDate, total = sum(g, i => cents(i.expected));
-    const short = g.length < cfg('minItems') || total < cfg('minTotal') * 100;
+    const short = (Number(cfg('minItems')) > 0 || Number(cfg('minTotal')) > 0) && (g.length < cfg('minItems') || total < cfg('minTotal') * 100);
     const lines = [plural(g.length, 'item') + ', about ' + usd(total) + ' expected' + (short ? '. Under your pickup minimum of ' + cfg('minItems') + ' items and $' + cfg('minTotal') : ''), c.address, c.porch && 'Porch: ' + c.porch, !c.agreementDate && 'No signed agreement on file yet'].filter(Boolean);
     const task = { tone: 'info', verb: 'Porch pickup ' + (d ? (d === t ? 'today' : fmt(d, true)) : 'not scheduled') + (g[0].pickupTime ? ', ' + g[0].pickupTime : ''), title: c.name, lines,
       acts: [btn('Picked up', () => actPickedUp(g, plural(g.length, 'item') + ' from ' + c.name), 'primary small'), btn('Confirm text', () => openMessage('Confirm pickup', 'To ' + c.name + (c.phone ? ', ' + c.phone : ''), pickupText(c, g, d || t)), 'small')] };
@@ -1718,7 +1718,7 @@ function viewToday() {
     head('Start here', 'Nothing is saved yet. Start a new intake: the consigner and the items you agreed to take go in together on one form. Everything below follows your consignment agreement.',
       btn('New intake', () => openIntake(), 'primary'), btn('Paste a request', openPaste), btn('Try it with example data', loadExamples)),
     h('ol', { class: 'steps' },
-      h('li', null, h('b', null, 'Photos and pickup'), h('span', null, 'Add the items you accept. The app checks your $' + cfg('minValue') + ' item and ' + cfg('minItems') + '-item, $' + cfg('minTotal') + ' pickup minimums.')),
+      h('li', null, h('b', null, 'Photos and pickup'), h('span', null, 'Add the items you accept. The app checks your $' + cfg('minValue') + ' item minimum.')),
       h('li', null, h('b', null, 'List'), h('span', null, 'Each item gets a tag number. Write it on the bin so you can find it when it sells.')),
       h('li', null, h('b', null, 'Sell and ship'), h('span', null, 'Enter the sale price, eBay fees and label cost. The ' + cfg('split') + '/' + (100 - cfg('split')) + ' split is worked out for you.')),
       h('li', null, h('b', null, 'Return window'), h('span', null, 'Money is held for ' + cfg('returnDays') + ' days after delivery, so a return never leaves you out of pocket.')),
@@ -1832,8 +1832,8 @@ function viewSetup() {
     { id: 'unsoldDays', label: 'Text them after this many days unsold', type: 'number', value: cfg('unsoldDays') },
     { id: 'replyDays', label: 'Days to wait for a reply', type: 'number', value: cfg('replyDays') },
     { id: 'minValue', label: 'Minimum item value, $', type: 'number', value: cfg('minValue') },
-    { id: 'minItems', label: 'Minimum items per pickup', type: 'number', value: cfg('minItems') },
-    { id: 'minTotal', label: 'Minimum pickup total, $', type: 'number', value: cfg('minTotal') },
+    { id: 'minItems', label: 'Minimum items per pickup (0 for none)', type: 'number', value: cfg('minItems') },
+    { id: 'minTotal', label: 'Minimum pickup total, $ (0 for none)', type: 'number', value: cfg('minTotal') },
     { id: 'payAnchor', label: 'A payday', type: 'date', value: cfg('payAnchor'), hint: 'Paydays repeat every two weeks from this date.' }
   ];
   const form = h('form', { class: 'setup', on: { submit: async e => {
