@@ -1850,7 +1850,8 @@ function viewSetup() {
     h('h2', null, 'Account'),
     h('div', { class: 'callout' },
       h('p', null, whoami ? 'Signed in as ' + whoami + '.' : 'Signed in.', ' Your records are saved to your own database as you work.'),
-      h('div', { class: 'dlg-foot' }, btn('Sign out', signOut))),
+      h('div', { class: 'dlg-foot' }, btn('Sign out', signOut)),
+      S.mode === 'cloud' ? passwordForm() : null),
     h('h2', null, 'Backup'),
     h('div', { class: 'setup' },
       h('p', null, 'Your records are the only proof of what you owe people. Save a backup file after every payday and keep it somewhere a parent or guardian can reach.'),
@@ -1979,27 +1980,58 @@ function route() {
 
 /* ---------- sign in ---------- */
 const login = { err: '', busy: false };
+/* After the first sign-in on a device the email is remembered there, so later sign-ins only ask for the password.
+   The email is kept on the device only; it is never written into this page. */
+const savedEmail = () => { try { return localStorage.getItem('ct-email') || ''; } catch (e) { return ''; } };
 function viewSignIn() {
-  const err = h('p', { class: 'hint', id: 'loginerr', role: 'alert', style: 'color:var(--bad);font-weight:600' }, login.err);
+  const known = login.other ? '' : savedEmail();
+  const err = h('p', { class: 'hint', id: 'loginerr', role: 'alert', style: 'color:var(--bad);font-weight:700' }, login.err);
   const go = h('button', { class: 'btn primary', type: 'submit' }, 'Sign in');
   const form = h('form', { id: 'loginform', class: 'callout', style: 'max-width:420px;display:grid;gap:12px', on: { submit: async e => {
     e.preventDefault();
     if (login.busy) return;
     const email = $('#li-email').value.trim(), password = $('#li-pass').value;
-    if (!email || !password) { err.textContent = 'Enter your email and password.'; return; }
+    if (!email || !password) { err.textContent = known ? 'Enter your password.' : 'Enter your email and password.'; return; }
     login.busy = true; go.disabled = true; go.textContent = 'Signing in'; err.textContent = '';
     let res;
     try { res = await sb.auth.signInWithPassword({ email, password }); } catch (x) { res = { error: x }; }
     login.busy = false; go.disabled = false; go.textContent = 'Sign in';
-    if (res.error) { err.textContent = /invalid|credentials/i.test(res.error.message || '') ? 'That email or password is not right.' : 'Could not sign in. Check your connection and try again.'; return; }
+    if (res.error) { err.textContent = /invalid|credentials/i.test(res.error.message || '') ? (known ? 'That password is not right.' : 'That email or password is not right.') : /rate|too many/i.test(res.error.message || '') ? 'Too many tries. Wait a few minutes and try again.' : 'Could not sign in. Check your connection and try again.'; return; }
+    try { localStorage.setItem('ct-email', email); } catch (x) {}
+    login.other = false;
     $('#li-pass').value = '';
     start();
   } } },
-    h('div', { class: 'field' }, h('label', { for: 'li-email' }, 'Email'), h('input', { type: 'email', id: 'li-email', autocomplete: 'username', autocapitalize: 'off', spellcheck: false })),
+    h('div', { class: 'field', style: known ? 'display:none' : null }, h('label', { for: 'li-email' }, 'Email'), h('input', { type: 'email', id: 'li-email', value: known, autocomplete: 'username', autocapitalize: 'off', spellcheck: false })),
     h('div', { class: 'field' }, h('label', { for: 'li-pass' }, 'Password'), h('input', { type: 'password', id: 'li-pass', autocomplete: 'current-password' })),
     err,
+    h('div', { class: 'dlg-foot' }, known ? btn('Use a different email', () => { login.other = true; login.err = ''; $('#main').replaceChildren(...viewSignIn()); const e = $('#li-email'); if (e) e.focus(); }, 'quiet') : null, go));
+  return [head('Sign in', known ? 'This tracker is private. Enter your password.' : 'This tracker is private. Sign in with the login you made in Supabase. After this, this device only asks for your password.'), form];
+}
+/* change the sign-in password from Setup. Six characters is the floor; the obvious ones are refused. */
+const WEAK = ['123456', '1234567', '12345678', '123456789', '654321', '111111', '000000', '121212', '123123', 'abc123', 'abcdef', 'qwerty', 'qwertyuiop', 'password', 'passw0rd', 'iloveyou', 'letmein', 'curbside', 'consign', 'concierge', 'tracker'];
+function passwordForm() {
+  const msg = h('p', { class: 'hint', role: 'alert', style: 'font-weight:700' });
+  const go = h('button', { class: 'btn', type: 'submit' }, 'Change password');
+  const say = (t, bad) => { msg.textContent = t; msg.style.color = bad ? 'var(--bad)' : 'var(--ok)'; };
+  return h('form', { style: 'display:grid;gap:12px;max-width:420px;margin-top:14px', on: { submit: async e => {
+    e.preventDefault();
+    const a = $('#np-1').value, b = $('#np-2').value, low = a.toLowerCase();
+    if (a.length < 6) return say('Use 6 characters or more.', true);
+    if (a !== b) return say('The two passwords do not match.', true);
+    if (WEAK.includes(low) || /^(.)\1+$/.test(a) || (whoami && low === whoami.split('@')[0].toLowerCase())) return say('That one is on every guessing list. Pick something only you would know.', true);
+    go.disabled = true; say('', false);
+    let res; try { res = await sb.auth.updateUser({ password: a }); } catch (x) { res = { error: x }; }
+    go.disabled = false;
+    if (res.error) return say(/weak|short|least/i.test(res.error.message || '') ? 'Supabase refused that password as too weak. Try a longer one.' : /reauth|recent/i.test(res.error.message || '') ? 'Sign out, sign back in, then try again.' : 'Could not change it. Check your connection and try again.', true);
+    $('#np-1').value = ''; $('#np-2').value = '';
+    say('Password changed. Use the new one next time you sign in.', false);
+  } } },
+    h('input', { type: 'email', value: whoami || '', autocomplete: 'username', style: 'display:none', readonly: '', tabindex: '-1', 'aria-hidden': 'true' }),
+    h('div', { class: 'field' }, h('label', { for: 'np-1' }, 'New password'), h('input', { type: 'password', id: 'np-1', autocomplete: 'new-password' }), h('p', { class: 'hint' }, '6 characters or more. Longer is safer: this password protects your customers\' names, addresses and payout records.')),
+    h('div', { class: 'field' }, h('label', { for: 'np-2' }, 'Type it again'), h('input', { type: 'password', id: 'np-2', autocomplete: 'new-password' })),
+    msg,
     h('div', { class: 'dlg-foot' }, go));
-  return [head('Sign in', 'This tracker is private. Sign in with the login you made in Supabase.'), form];
 }
 function clearState() { S.requests = []; S.consigners = new Map(); S.items = new Map(); S.payouts = new Map(); S.settings = {}; whoami = ''; }
 async function signOut() {
